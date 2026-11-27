@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Malfoid: where to start</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#fbfcfd; --fg:#111418; --muted:#5b6470; --line:#dde1e6; --line-strong:#b8c0ca;
+  --field:#ffffff; --raised:#f1f3f5; --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e;
+  --sans:"IBM Plex Sans", system-ui, sans-serif; --mono:"IBM Plex Mono", ui-monospace, monospace;
+  --radius:4px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg:#0f1216; --fg:#e6e9ed; --muted:#8b95a1; --line:#262c33; --line-strong:#3d4650;
+  --field:#161a1f; --raised:#181c22; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+} }
+:root[data-theme="dark"] {
+  --bg:#0f1216; --fg:#e6e9ed; --muted:#8b95a1; --line:#262c33; --line-strong:#3d4650;
+  --field:#161a1f; --raised:#181c22; --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+}
+* { box-sizing:border-box; }
+body { background:var(--bg); color:var(--fg); font:15px/1.55 var(--sans); margin:0; }
+main { max-width:760px; margin:0 auto; padding:28px 18px 60px; }
+h1 { font-size:22px; font-weight:600; margin:0; }
+.sub { color:var(--muted); margin:4px 0 14px; }
+.bar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:8px; }
+.key { color:var(--muted); font-size:13px; }
+.label { font:600 12px var(--mono); letter-spacing:.02em; text-transform:uppercase; color:var(--muted); margin:28px 0 4px; }
+.label .num { font-weight:400; }
+.indent { padding-left:16px; }
+.gdesc { color:var(--muted); margin:0 0 8px; white-space:pre-wrap; }
+.item { display:grid; grid-template-columns:120px 1fr; column-gap:12px; padding:6px 0; }
+.item.nothumb { grid-template-columns:1fr; }
+.thumb { width:120px; aspect-ratio:16/9; object-fit:cover; border-radius:var(--radius); border:1px solid var(--line); display:block; background:var(--raised); }
+.t { font-weight:500; }
+.meta { font:12px var(--mono); color:var(--muted); margin-top:2px; }
+.meta span + span::before { content:" · "; }
+.pick { color:var(--fg); font-weight:600; }
+.gone { color:var(--muted); }
+.note { margin-top:3px; white-space:pre-wrap; }
+a { color:var(--fg); text-decoration-color:var(--line-strong); text-underline-offset:3px; }
+textarea { font:inherit; font-size:14px; color:var(--fg); background:var(--field); border:1px solid var(--line-strong);
+  border-radius:var(--radius); padding:6px 9px; width:100%; margin-top:4px; min-height:2.4em; resize:vertical; }
+button { font:inherit; font-size:14px; font-weight:500; border-radius:var(--radius); padding:6px 12px; cursor:pointer; }
+.primary { background:var(--fg); color:var(--bg); border:1px solid var(--fg); }
+.secondary { background:transparent; color:var(--fg); border:1px solid var(--line-strong); }
+:focus-visible { outline:2px solid var(--fg); outline-offset:1px; }
+.toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--raised); border:1px solid var(--line);
+  border-radius:8px; padding:10px 14px; transition:opacity .15s; opacity:0; pointer-events:none; }
+.toast.on { opacity:1; }
+button.play { position:relative; padding:0; border:0; background:none; border-radius:var(--radius); align-self:start; }
+.playtag { position:absolute; left:4px; bottom:4px; font:600 11px var(--mono); text-transform:uppercase; letter-spacing:.02em;
+  background:var(--fg); color:var(--bg); border-radius:3px; padding:1px 5px; }
+.player { grid-column:1 / -1; margin-top:8px; width:100%; }
+.player.short { max-width:320px; }
+.player iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:var(--radius); display:block; }
+.player.short iframe { aspect-ratio:9/16; }
+.player a.meta { display:inline-block; margin-top:4px; }
+.item.removed { opacity:.5; }
+.item.removed .t { text-decoration:line-through; }
+button.small { font-size:13px; padding:2px 9px; margin-top:4px; }
+.warn { color:var(--warn); }
+.edit-only { display:none; }
+body.editing .edit-only { display:block; }
+body.editing button.edit-only { display:inline-block; }
+@media (max-width:480px) { .item { grid-template-columns:96px 1fr; } .thumb { width:96px; } }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div class="toast" id="toast"></div>
+<script>
+const DATA = {"title": "Malfoid: where to start", "summary": "A fan-made AI series idea: Draco Malfoy as a girl, falling for Harry. Foyege started it; many creators followed.", "groups": [{"id": "foyege", "label": "Foyege, the original", "desc": "The OG, the Legend, The master!", "items": [{"key": "link:https://www.youtube.com/@Fo_yege1664|Foyege on YouTube|Foyege|channel", "url": "https://www.youtube.com/@Fo_yege1664", "title": "Foyege on YouTube", "channel": "", "kind": "Channel", "pick": false, "gone": false, "removed": false}, {"key": "link:https://x.com/Foyege24/media|Foyege on X (most Malfoid posts are here)|Foyege|channel", "url": "https://x.com/Foyege24/media", "title": "Foyege on X (most Malfoid posts are here)", "channel": "", "kind": "Channel", "pick": false, "gone": false, "removed": false}, {"key": "yt:Waim1H0GR_A", "url": "https://www.youtube.com/watch?v=Waim1H0GR_A", "title": "Miss Malfoy, May I Have This Dance? (trailer)", "channel": "Foyege", "kind": "YouTube", "pick": true, "gone": false, "embed": "Waim1H0GR_A", "thumb": "https://i.ytimg.com/vi/Waim1H0GR_A/mqdefault.jpg", "removed": false}, {"key": "yt:m7EcEne_d8Y", "url": "https://www.youtube.com/watch?v=m7EcEne_d8Y", "title": "The Half-Blood Boy Who Fell for a Pure-Blood Girl, Part Three", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "m7EcEne_d8Y", "thumb": "https://i.ytimg.com/vi/m7EcEne_d8Y/mqdefault.jpg", "removed": false}, {"key": "x:2109579309870628864", "url": "https://x.com/Foyege24/status/2109580528135574014", "title": "Part One: Perhaps, in another universe, their story unfolded like this", "channel": "Foyege", "kind": "X post", "pick": true, "gone": false, "embed": "", "thumb": "", "removed": false}, {"key": "x:2110135757075795968", "url": "https://x.com/Foyege24/status/2110305863873253876", "title": "Part Two: If the ending is already written, is it the same in every universe?", "channel": "Foyege", "kind": "X post", "pick": true, "gone": false, "embed": "", "thumb": "", "removed": false}, {"key": "x:2121901435910848512", "url": "https://x.com/Foyege24/status/2121909284732809705", "title": "Part Four, first half: Fate Set Them Against Each Other, Yet Drew Them Together", "channel": "Foyege", "kind": "X post", "pick": true, "gone": false, "embed": "", "thumb": "", "removed": false}, {"key": "link:https://x.com/Foyege24/status/2125905688304230787|Foyege on why YouTube took down Part Four (not a Warner Bros. claim)|Foyege|X post", "url": "https://x.com/Foyege24/status/2125905688304230787", "title": "Foyege on why YouTube took down Part Four (not a Warner Bros. claim)", "channel": "Foyege", "kind": "X post", "pick": false, "gone": false, "removed": false}, {"key": "url:https://www.bilibili.com/en/video/BV1YZWg62EZG/", "url": "https://www.bilibili.com/en/video/BV1YZWg62EZG/", "title": "What if there were no magic? (fan work based on Foyege)", "channel": "", "kind": "Bilibili", "pick": false, "gone": false, "embed": "", "thumb": "", "removed": false}, {"key": "yt:9Gw3qmKcOyg", "url": "https://www.youtube.com/watch?v=9Gw3qmKcOyg", "title": "Harry realized", "channel": "Foyegefan", "kind": "YouTube", "pick": false, "gone": false, "embed": "9Gw3qmKcOyg", "thumb": "https://i.ytimg.com/vi/9Gw3qmKcOyg/mqdefault.jpg", "removed": false}]}, {"id": "foyege-craft", "label": "How Foyege makes them", "desc": "Foyege's own tutorials are in Chinese. The first two are English breakdowns by another channel.", "items": [{"key": "yt:HWnYgPags8A", "url": "https://www.youtube.com/watch?v=HWnYgPags8A", "title": "How Foyege Made the Viral AI Malfoy Series | The Secret Behind AI Storytelling's Gold Standard", "channel": "The Night Shift Deep Dive", "kind": "YouTube", "pick": false, "gone": false, "embed": "HWnYgPags8A", "thumb": "https://i.ytimg.com/vi/HWnYgPags8A/mqdefault.jpg", "removed": false}, {"key": "yt:BWxnk_FM6nc", "url": "https://www.youtube.com/watch?v=BWxnk_FM6nc", "title": "How to Prompt like Foyege | Master Class for Cinematic Prompt using Foyege Malfoy Series", "channel": "The Night Shift Deep Dive", "kind": "YouTube", "pick": true, "gone": false, "embed": "BWxnk_FM6nc", "thumb": "https://i.ytimg.com/vi/BWxnk_FM6nc/mqdefault.jpg", "removed": false}, {"key": "yt:TZ4JhoYvUlc", "url": "https://www.youtube.com/watch?v=TZ4JhoYvUlc", "title": "A prompt formula for AI acting: faces, lines, pauses (Seedance 2.5)", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "TZ4JhoYvUlc", "thumb": "https://i.ytimg.com/vi/TZ4JhoYvUlc/mqdefault.jpg", "removed": false}, {"key": "yt:XMfnuc2Nf_w", "url": "https://www.youtube.com/watch?v=XMfnuc2Nf_w", "title": "Writing an actor's craft into AI prompts, step by step", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "XMfnuc2Nf_w", "thumb": "https://i.ytimg.com/vi/XMfnuc2Nf_w/mqdefault.jpg", "removed": false}, {"key": "yt:JeIop-z9sSs", "url": "https://www.youtube.com/watch?v=JeIop-z9sSs", "title": "Story beats for AI short dramas", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "JeIop-z9sSs", "thumb": "https://i.ytimg.com/vi/JeIop-z9sSs/mqdefault.jpg", "removed": false}, {"key": "yt:T4QqUf5i-OI", "url": "https://www.youtube.com/watch?v=T4QqUf5i-OI", "title": "Keeping characters and sets consistent from shot to shot", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "T4QqUf5i-OI", "thumb": "https://i.ytimg.com/vi/T4QqUf5i-OI/mqdefault.jpg", "removed": false}, {"key": "yt:c1wWFrcy8wQ", "url": "https://www.youtube.com/watch?v=c1wWFrcy8wQ", "title": "Staging group scenes with one prompt and a top-down map", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "c1wWFrcy8wQ", "thumb": "https://i.ytimg.com/vi/c1wWFrcy8wQ/mqdefault.jpg", "removed": false}, {"key": "yt:NZog-5vbTTA", "url": "https://www.youtube.com/watch?v=NZog-5vbTTA", "title": "Realistic skin for AI characters", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "NZog-5vbTTA", "thumb": "https://i.ytimg.com/vi/NZog-5vbTTA/mqdefault.jpg", "removed": false}, {"key": "yt:ZTiUwLPAqkM", "url": "https://www.youtube.com/watch?v=ZTiUwLPAqkM", "title": "Blender block-outs plus AI for film-quality shorts", "channel": "Foyege", "kind": "YouTube", "pick": false, "gone": false, "embed": "ZTiUwLPAqkM", "thumb": "https://i.ytimg.com/vi/ZTiUwLPAqkM/mqdefault.jpg", "removed": false}]}, {"id": "lumos", "label": "Lumos Lumos (anime music videos)", "desc": "An anime-style story told in music videos, by ADayASMR.", "items": [{"key": "link:https://www.youtube.com/@ADayASMR|ADayASMR on YouTube|ADayASMR|channel", "url": "https://www.youtube.com/@ADayASMR", "title": "ADayASMR on YouTube", "channel": "", "kind": "Channel", "pick": false, "gone": false, "removed": false}, {"key": "yt:1ocrRqt1p-8", "url": "https://www.youtube.com/watch?v=1ocrRqt1p-8", "title": "Lumos Lumos Beginning Arc OP (English Version)", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "1ocrRqt1p-8", "thumb": "https://i.ytimg.com/vi/1ocrRqt1p-8/mqdefault.jpg", "removed": false}, {"key": "yt:ObZR0Q8iugs", "url": "https://www.youtube.com/watch?v=ObZR0Q8iugs", "title": "Lumos Lumos Anime Season 2.5 \"Rivalry\" (ft. SHOOT) [Music Video]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "ObZR0Q8iugs", "thumb": "https://i.ytimg.com/vi/ObZR0Q8iugs/mqdefault.jpg", "removed": false}, {"key": "yt:YO_oGTFUvgg", "url": "https://www.youtube.com/watch?v=YO_oGTFUvgg", "title": "Lumos Lumos ED 2 Theme (ft. Revelio) [Music Video]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "YO_oGTFUvgg", "thumb": "https://i.ytimg.com/vi/YO_oGTFUvgg/mqdefault.jpg", "removed": false}, {"key": "yt:j4NZjlsqER4", "url": "https://www.youtube.com/watch?v=j4NZjlsqER4", "title": "Lumos Lumos SP Insert Theme (ft. Fairy of my Heart) [Music Video]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "j4NZjlsqER4", "thumb": "https://i.ytimg.com/vi/j4NZjlsqER4/mqdefault.jpg", "removed": false}, {"key": "yt:A555sFp1sKE", "url": "https://www.youtube.com/watch?v=A555sFp1sKE", "title": "Lumos Lumos Anime Final Season [Music Video]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "A555sFp1sKE", "thumb": "https://i.ytimg.com/vi/A555sFp1sKE/mqdefault.jpg", "removed": false}, {"key": "yt:Eodg8MCKFJI", "url": "https://www.youtube.com/watch?v=Eodg8MCKFJI", "title": "Lumos Lumos End Arc OP (Extended Ver)", "channel": "ADayASMR", "kind": "YouTube", "pick": false, "gone": false, "embed": "Eodg8MCKFJI", "thumb": "https://i.ytimg.com/vi/Eodg8MCKFJI/mqdefault.jpg", "removed": false}, {"key": "yt:YuL-vEPe1ao", "url": "https://www.youtube.com/watch?v=YuL-vEPe1ao", "title": "Lumos Lumos Anime Epilogue [ft. Lumos Lumos]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "YuL-vEPe1ao", "thumb": "https://i.ytimg.com/vi/YuL-vEPe1ao/mqdefault.jpg", "removed": false}, {"key": "yt:asCB612w_eA", "url": "https://www.youtube.com/watch?v=asCB612w_eA", "title": "Lumos Lumos Epilogue 2 (ft. Little Hands) (Official Music Video) (Malfoid Anime)", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "asCB612w_eA", "thumb": "https://i.ytimg.com/vi/asCB612w_eA/mqdefault.jpg", "removed": false}, {"key": "yt:qRjTJKCXeLY", "url": "https://www.youtube.com/watch?v=qRjTJKCXeLY", "title": "Lumos Lumos Anime OVA ‘Year 8’ (ft. Say Yes) (Official Music Video)", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "qRjTJKCXeLY", "thumb": "https://i.ytimg.com/vi/qRjTJKCXeLY/mqdefault.jpg", "removed": false}, {"key": "yt:Hmc246DNMK0", "url": "https://www.youtube.com/watch?v=Hmc246DNMK0", "title": "The Girl Who Loved The Boy Who Lived (ft. Lumos Lumos Waltz) [Music Video]", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "Hmc246DNMK0", "thumb": "https://i.ytimg.com/vi/Hmc246DNMK0/mqdefault.jpg", "removed": false}, {"key": "yt:3PASTUq4pBg", "url": "https://www.youtube.com/watch?v=3PASTUq4pBg", "title": "Lumos Lumos (Waltz Ver.)", "channel": "adayasmr - Topic", "kind": "YouTube", "pick": true, "gone": false, "embed": "3PASTUq4pBg", "thumb": "https://i.ytimg.com/vi/3PASTUq4pBg/mqdefault.jpg", "removed": false}, {"key": "yt:8L50i9WOsug", "url": "https://www.youtube.com/watch?v=8L50i9WOsug", "title": "Revelio", "channel": "adayasmr - Topic", "kind": "YouTube", "pick": false, "gone": false, "embed": "8L50i9WOsug", "thumb": "https://i.ytimg.com/vi/8L50i9WOsug/mqdefault.jpg", "removed": false}, {"key": "yt:nSRH83nV9N8", "url": "https://www.youtube.com/watch?v=nSRH83nV9N8", "title": "Can't stop watching Malfoy (ft. Yena)", "channel": "ADayASMR", "kind": "YouTube", "pick": true, "gone": false, "embed": "nSRH83nV9N8", "thumb": "https://i.ytimg.com/vi/nSRH83nV9N8/mqdefault.jpg", "removed": false}, {"key": "yt:eQDwNsgz0Lc", "url": "https://www.youtube.com/watch?v=eQDwNsgz0Lc", "title": "Can't stop singing together with Malfoid (Lumos Lumos Karaoke Lyrics Video)", "channel": "ADayASMR", "kind": "YouTube", "pick": false, "gone": false, "embed": "eQDwNsgz0Lc", "thumb": "https://i.ytimg.com/vi/eQDwNsgz0Lc/mqdefault.jpg", "removed": false}]}, {"id": "series", "label": "Series and long stories", "desc": "", "items": [{"key": "yt:BIbiTNgPOro", "url": "https://www.youtube.com/watch?v=BIbiTNgPOro", "title": "PROJECT MALFOID - A LIFE WITH HER [4K version]", "channel": "Project Malfoid", "kind": "YouTube", "pick": true, "gone": false, "embed": "BIbiTNgPOro", "thumb": "https://i.ytimg.com/vi/BIbiTNgPOro/mqdefault.jpg", "removed": false}, {"key": "yt:f9qGkBXZ7H8", "url": "https://www.youtube.com/watch?v=f9qGkBXZ7H8", "title": "[AI MV] Look Back | 여자 말포이 기사 학원 AU (Fem!Malfoy Knight Academy AU)", "channel": "뒹굴뒹굴", "kind": "YouTube", "pick": true, "gone": false, "embed": "f9qGkBXZ7H8", "thumb": "https://i.ytimg.com/vi/f9qGkBXZ7H8/mqdefault.jpg", "removed": false}, {"key": "yt:QKqe6eD4Y1g", "url": "https://www.youtube.com/watch?v=QKqe6eD4Y1g", "title": "[AI MV] Come Back (Part 2) | Fem!Malfoy Knight Academy AU (여자 말포이 기사 학원 AU)", "channel": "뒹굴뒹굴", "kind": "YouTube", "pick": true, "gone": false, "embed": "QKqe6eD4Y1g", "thumb": "https://i.ytimg.com/vi/QKqe6eD4Y1g/mqdefault.jpg", "removed": false}, {"key": "yt:LyMBfvcvZhw", "url": "https://www.youtube.com/watch?v=LyMBfvcvZhw", "title": "[AI MV] Don't Hold Back (Part 3) | Fem!Malfoy Knight Academy AU (여자 말포이 기사 학원 AU)", "channel": "뒹굴뒹굴", "kind": "YouTube", "pick": true, "gone": false, "embed": "LyMBfvcvZhw", "thumb": "https://i.ytimg.com/vi/LyMBfvcvZhw/mqdefault.jpg", "removed": false}, {"key": "yt:T4C1lPmxsSA", "url": "https://www.youtube.com/watch?v=T4C1lPmxsSA", "title": "[AI MV] Step Back (Part 4) | Fem!Malfoy Knight Academy AU (여자 말포이 기사 학원 AU)", "channel": "뒹굴뒹굴", "kind": "YouTube", "pick": true, "gone": false, "embed": "T4C1lPmxsSA", "thumb": "https://i.ytimg.com/vi/T4C1lPmxsSA/mqdefault.jpg", "removed": false}, {"key": "yt:29HJ7GWkdb8", "url": "https://www.youtube.com/watch?v=29HJ7GWkdb8", "title": "[AI MV] Count Me In (Part 6) | Fem!Malfoy Knight Academy AU (여자 말포이 기사 학원 AU)", "channel": "뒹굴뒹굴", "kind": "YouTube", "pick": false, "gone": false, "embed": "29HJ7GWkdb8", "thumb": "https://i.ytimg.com/vi/29HJ7GWkdb8/mqdefault.jpg", "removed": false}, {"key": "yt:f9m1SwSe1nE", "url": "https://www.youtube.com/watch?v=f9m1SwSe1nE", "title": "DRACONIA - Part 2: I Choose You | Fan Made Cinematic Anime - Original Storytelling by LouieVerse", "channel": "LouieVerse", "kind": "YouTube", "pick": false, "gone": false, "embed": "f9m1SwSe1nE", "thumb": "https://i.ytimg.com/vi/f9m1SwSe1nE/mqdefault.jpg", "removed": false}, {"key": "yt:xSTUE0Wt1F4", "url": "https://www.youtube.com/watch?v=xSTUE0Wt1F4", "title": "Draconia Malfoid - Brand New Day", "channel": "Next Realm Studios", "kind": "YouTube", "pick": false, "gone": false, "embed": "xSTUE0Wt1F4", "thumb": "https://i.ytimg.com/vi/xSTUE0Wt1F4/mqdefault.jpg", "removed": false}, {"key": "yt:RgIsgbSBG2I", "url": "https://www.youtube.com/watch?v=RgIsgbSBG2I", "title": "How I Make The Draconia Malfoy Series Videos With AI – Brief Overview", "channel": "Next Realm Studios", "kind": "YouTube", "pick": false, "gone": false, "embed": "RgIsgbSBG2I", "thumb": "https://i.ytimg.com/vi/RgIsgbSBG2I/mqdefault.jpg", "removed": false}, {"key": "yt:WYRDe8XsRmI", "url": "https://www.youtube.com/watch?v=WYRDe8XsRmI", "title": "If Malfoy Were a Girl | Half-Blood Prince (Malfoid)", "channel": "Fantasoner(판타소너)", "kind": "YouTube", "pick": true, "gone": false, "embed": "WYRDe8XsRmI", "thumb": "https://i.ytimg.com/vi/WYRDe8XsRmI/mqdefault.jpg", "removed": false}, {"key": "yt:kxlbn5ydE28", "url": "https://www.youtube.com/watch?v=kxlbn5ydE28", "title": "A video that makes TS Malfoy 10,000% more immersive", "channel": "Fantasoner(판타소너)", "kind": "YouTube", "pick": true, "gone": false, "embed": "kxlbn5ydE28", "thumb": "https://i.ytimg.com/vi/kxlbn5ydE28/mqdefault.jpg", "removed": false}, {"key": "yt:1hvr4oBiTCQ", "url": "https://www.youtube.com/watch?v=1hvr4oBiTCQ", "title": "TS Malfoy: Obsession | Female Draco Malfoy Animation", "channel": "몽즈", "kind": "YouTube", "pick": false, "gone": false, "embed": "1hvr4oBiTCQ", "thumb": "https://i.ytimg.com/vi/1hvr4oBiTCQ/mqdefault.jpg", "removed": false}, {"key": "yt:4mkZ8jEYySo", "url": "https://www.youtube.com/watch?v=4mkZ8jEYySo", "title": "Obsessive Malfoid 2", "channel": "몽즈", "kind": "YouTube", "pick": false, "gone": false, "embed": "4mkZ8jEYySo", "thumb": "https://i.ytimg.com/vi/4mkZ8jEYySo/mqdefault.jpg", "removed": false}]}, {"id": "mv", "label": "Music videos", "desc": "", "items": [{"key": "yt:jhQgJGaZp8M", "url": "https://www.youtube.com/watch?v=jhQgJGaZp8M", "title": "Winter with Her, by Papallax (re-upload; Papallax closed their channel)", "channel": "malfoidfan", "kind": "YouTube", "pick": true, "gone": false, "embed": "jhQgJGaZp8M", "thumb": "https://i.ytimg.com/vi/jhQgJGaZp8M/mqdefault.jpg", "removed": false}, {"key": "link:https://drive.proton.me/urls/BBBZWQ6C18#xkbphI2BseBm|Spring with Her, by Papallax (video file; Papallax closed their channel)|Papallax|Proton Drive", "url": "https://drive.proton.me/urls/BBBZWQ6C18#xkbphI2BseBm", "title": "Spring with Her, by Papallax (video file; Papallax closed their channel)", "channel": "Papallax", "kind": "Proton Drive", "pick": false, "gone": false, "removed": false}, {"key": "yt:80tV4MNPii8", "url": "https://www.youtube.com/watch?v=80tV4MNPii8", "title": "Escape with Her | Draconia Malfoy | MV VLOG | Fan-Made Music Video (JVKE)", "channel": "Ken", "kind": "YouTube", "pick": true, "gone": false, "embed": "80tV4MNPii8", "thumb": "https://i.ytimg.com/vi/80tV4MNPii8/mqdefault.jpg", "removed": false}, {"key": "yt:74d5ZtjGGaQ", "url": "https://www.youtube.com/watch?v=74d5ZtjGGaQ", "title": "Escape with Her II | Golden Hour With Her | MV | Draconia Malfoy | Harry Potter", "channel": "Ken", "kind": "YouTube", "pick": true, "gone": false, "embed": "74d5ZtjGGaQ", "thumb": "https://i.ytimg.com/vi/74d5ZtjGGaQ/mqdefault.jpg", "removed": false}, {"key": "yt:hndmummyiPQ", "url": "https://www.youtube.com/watch?v=hndmummyiPQ", "title": "Escape with Her III | She Said Goodnight | Draconia Malfoy × Harry Potter | MV JVKE", "channel": "Ken", "kind": "YouTube", "pick": true, "gone": false, "embed": "hndmummyiPQ", "thumb": "https://i.ytimg.com/vi/hndmummyiPQ/mqdefault.jpg", "removed": false}, {"key": "yt:kTJSi6OgAq8", "url": "https://www.youtube.com/watch?v=kTJSi6OgAq8", "title": "Cestlavie -  I L O V E Y O U (Official Music Video) | Draconia Malfoy — Potter POV", "channel": "Cestlavie", "kind": "YouTube", "pick": true, "gone": false, "embed": "kTJSi6OgAq8", "thumb": "https://i.ytimg.com/vi/kTJSi6OgAq8/mqdefault.jpg", "removed": false}, {"key": "yt:XIR1Gg6jtys", "url": "https://www.youtube.com/watch?v=XIR1Gg6jtys", "title": "60 Hours to Make Malfoy Say ＂I Love You＂ ｜ 60시간 갈아 넣은 고백 ｜ TS Malfoy", "channel": "별별이유", "kind": "YouTube", "pick": true, "gone": false, "embed": "", "thumb": "https://i.ytimg.com/vi/XIR1Gg6jtys/mqdefault.jpg", "removed": false}, {"key": "yt:GTb5WXcPhck", "url": "https://www.youtube.com/watch?v=GTb5WXcPhck", "title": "JVKE - This is what winter feels like | Draconia Malfoy and Harry Potter", "channel": "Chamu Tekaito", "kind": "YouTube", "pick": false, "gone": false, "embed": "GTb5WXcPhck", "thumb": "https://i.ytimg.com/vi/GTb5WXcPhck/mqdefault.jpg", "removed": false}, {"key": "yt:tNFlYTNr0Lw", "url": "https://www.youtube.com/watch?v=tNFlYTNr0Lw", "title": "Harry Potter × Malfoid Anime Music Video - Father Will Hear About This (Malfoy)", "channel": "Play Astronomical", "kind": "YouTube", "pick": false, "gone": false, "embed": "tNFlYTNr0Lw", "thumb": "https://i.ytimg.com/vi/tNFlYTNr0Lw/mqdefault.jpg", "removed": false}, {"key": "yt:G8t1FBAw2zQ", "url": "https://www.youtube.com/watch?v=G8t1FBAw2zQ", "title": "Metric - Lost Kitten (Malfoid Variant)", "channel": "Richard Darlington", "kind": "YouTube", "pick": false, "gone": false, "embed": "G8t1FBAw2zQ", "thumb": "https://i.ytimg.com/vi/G8t1FBAw2zQ/mqdefault.jpg", "removed": false}, {"key": "yt:FzJ2Oa-zVfM", "url": "https://www.youtube.com/watch?v=FzJ2Oa-zVfM", "title": "HARRY X MALFOID | Love Me Like You Do (AMV)", "channel": "Estancia Oscura - Historias de Terror", "kind": "YouTube", "pick": false, "gone": false, "embed": "FzJ2Oa-zVfM", "thumb": "https://i.ytimg.com/vi/FzJ2Oa-zVfM/mqdefault.jpg", "removed": false}, {"key": "yt:9UD8rMuJYIc", "url": "https://www.youtube.com/watch?v=9UD8rMuJYIc", "title": "Say You Hate Me", "channel": "Fantasoner - Topic", "kind": "YouTube", "pick": true, "gone": false, "embed": "9UD8rMuJYIc", "thumb": "https://i.ytimg.com/vi/9UD8rMuJYIc/mqdefault.jpg", "removed": false}]}, {"id": "comics", "label": "Comic dubs (the funny ones)", "desc": "", "items": [{"key": "yt:4-QmbT4aK80", "url": "https://www.youtube.com/watch?v=4-QmbT4aK80", "title": "Tsundrere Malfoid: Stupid, Tall and Handsome Potter!| SaltyXodium comic", "channel": "Bread-N-Butter", "kind": "YouTube", "pick": false, "gone": false, "embed": "4-QmbT4aK80", "thumb": "https://i.ytimg.com/vi/4-QmbT4aK80/mqdefault.jpg", "removed": false}, {"key": "yt:1w0V0wR2mYM", "url": "https://www.youtube.com/watch?v=1w0V0wR2mYM", "title": "Stupid Tsundere Malfoid~ | Luxu comic dub", "channel": "Bread-N-Butter", "kind": "YouTube", "pick": false, "gone": false, "embed": "1w0V0wR2mYM", "thumb": "https://i.ytimg.com/vi/1w0V0wR2mYM/mqdefault.jpg", "removed": false}, {"key": "yt:cOLX8m8fe08", "url": "https://www.youtube.com/watch?v=cOLX8m8fe08", "title": "Potter X Malfoid: How It Started/How It Ended | miraclesss comic", "channel": "Bread-N-Butter", "kind": "YouTube", "pick": false, "gone": false, "embed": "cOLX8m8fe08", "thumb": "https://i.ytimg.com/vi/cOLX8m8fe08/mqdefault.jpg", "removed": false}, {"key": "yt:ycv7CFP1P8w", "url": "https://www.youtube.com/watch?v=ycv7CFP1P8w", "title": "Malfoid, Do You Want To Go With Me To The Yule Ball? | Rori comic dub", "channel": "Bread-N-Butter", "kind": "YouTube", "pick": false, "gone": false, "embed": "ycv7CFP1P8w", "thumb": "https://i.ytimg.com/vi/ycv7CFP1P8w/mqdefault.jpg", "removed": false}, {"key": "yt:ANKloHfYiyg", "url": "https://www.youtube.com/watch?v=ANKloHfYiyg", "title": "Four Best Malfoids ❤✨ || Harry Potter Comic Dub", "channel": "Scott Dubs", "kind": "YouTube", "pick": false, "gone": false, "embed": "ANKloHfYiyg", "thumb": "https://i.ytimg.com/vi/ANKloHfYiyg/mqdefault.jpg", "removed": false}, {"key": "yt:8_0VAZ-N70k", "url": "https://www.youtube.com/watch?v=8_0VAZ-N70k", "title": "Miss Malfoy will not fall for Harry Potter", "channel": "AAAAAIGC", "kind": "YouTube", "pick": false, "gone": false, "embed": "8_0VAZ-N70k", "thumb": "https://i.ytimg.com/vi/8_0VAZ-N70k/mqdefault.jpg", "removed": false}]}, {"id": "essays", "label": "Essays: why it caught on", "desc": "", "items": [{"key": "yt:dhVaT0Erd9A", "url": "https://www.youtube.com/watch?v=dhVaT0Erd9A", "title": "Malfoid: A PHILOSOPHICAL Deep Dive and Analysis", "channel": "KnightChevalier", "kind": "YouTube", "pick": true, "gone": false, "embed": "dhVaT0Erd9A", "thumb": "https://i.ytimg.com/vi/dhVaT0Erd9A/mqdefault.jpg", "removed": false}, {"key": "yt:kSt3ftzZaeo", "url": "https://www.youtube.com/watch?v=kSt3ftzZaeo", "title": "Malfoid: A NARRATIVE Deep Dive and Analysis", "channel": "KnightChevalier", "kind": "YouTube", "pick": false, "gone": false, "embed": "kSt3ftzZaeo", "thumb": "https://i.ytimg.com/vi/kSt3ftzZaeo/mqdefault.jpg", "removed": false}, {"key": "yt:tqxX0IdvIo0", "url": "https://www.youtube.com/watch?v=tqxX0IdvIo0", "title": "Malfoid: A MYTHOLOGICAL Deep Dive and Analysis", "channel": "KnightChevalier", "kind": "YouTube", "pick": false, "gone": false, "embed": "tqxX0IdvIo0", "thumb": "https://i.ytimg.com/vi/tqxX0IdvIo0/mqdefault.jpg", "removed": false}, {"key": "yt:Cx2kkgjMySo", "url": "https://www.youtube.com/watch?v=Cx2kkgjMySo", "title": "How Malfoid Fixes Harry Potter", "channel": "SioraCC", "kind": "YouTube", "pick": true, "gone": false, "embed": "Cx2kkgjMySo", "thumb": "https://i.ytimg.com/vi/Cx2kkgjMySo/mqdefault.jpg", "removed": false}, {"key": "yt:amCH5voyIso", "url": "https://www.youtube.com/watch?v=amCH5voyIso", "title": "Malfoid: Love Across Battlelines (When Fanfic is Better than Canon)", "channel": "Pilgrims Pass", "kind": "YouTube", "pick": false, "gone": false, "embed": "amCH5voyIso", "thumb": "https://i.ytimg.com/vi/amCH5voyIso/mqdefault.jpg", "removed": false}, {"key": "yt:W5rgy97FIEc", "url": "https://www.youtube.com/watch?v=W5rgy97FIEc", "title": "This Guy's Better Than Me | Malfoid Creators You're Missing", "channel": "schmede_AI", "kind": "YouTube", "pick": false, "gone": false, "embed": "W5rgy97FIEc", "thumb": "https://i.ytimg.com/vi/W5rgy97FIEc/mqdefault.jpg", "removed": false}, {"key": "yt:-D0HrAxhL1g", "url": "https://www.youtube.com/watch?v=-D0HrAxhL1g", "title": "The Unhinged Side Plots of the \"Malfoid\" Cinematic Universe", "channel": "Weeknight", "kind": "YouTube", "pick": false, "gone": false, "embed": "-D0HrAxhL1g", "thumb": "https://i.ytimg.com/vi/-D0HrAxhL1g/mqdefault.jpg", "removed": false}, {"key": "yt:YmP4ejzvTLI", "url": "https://www.youtube.com/watch?v=YmP4ejzvTLI", "title": "The \"Malfoid\" Side Plots Have Officially Gone Too Far", "channel": "Weeknight", "kind": "YouTube", "pick": false, "gone": false, "embed": "YmP4ejzvTLI", "thumb": "https://i.ytimg.com/vi/YmP4ejzvTLI/mqdefault.jpg", "removed": false}, {"key": "yt:CWzwDP_8B5M", "url": "https://www.youtube.com/watch?v=CWzwDP_8B5M", "title": "What the \"Malfoid\" Harry Potter Trend Did to Hermione Is Unhinged", "channel": "Weeknight", "kind": "YouTube", "pick": false, "gone": false, "embed": "CWzwDP_8B5M", "thumb": "https://i.ytimg.com/vi/CWzwDP_8B5M/mqdefault.jpg", "removed": false}, {"key": "yt:HEEOQoYNF_0", "url": "https://www.youtube.com/watch?v=HEEOQoYNF_0", "title": "Malfoid needs us (no one's talking about this)", "channel": "ScrambledKegs", "kind": "YouTube", "pick": false, "gone": false, "embed": "HEEOQoYNF_0", "thumb": "https://i.ytimg.com/vi/HEEOQoYNF_0/mqdefault.jpg", "removed": false}, {"key": "yt:DjjMtcGP9pU", "url": "https://www.youtube.com/watch?v=DjjMtcGP9pU", "title": "What's all the Yearning about? #Malfoid (clip)", "channel": "Professor McCoige", "kind": "YouTube", "pick": false, "gone": false, "embed": "DjjMtcGP9pU", "thumb": "https://i.ytimg.com/vi/DjjMtcGP9pU/mqdefault.jpg", "removed": false}, {"key": "yt:yPIGXsUlROM", "url": "https://www.youtube.com/watch?v=yPIGXsUlROM", "title": "「Audiobook」Malfoid: Harry Potter and the Girl Who Noticed Him", "channel": "decaf_bad", "kind": "YouTube", "pick": false, "gone": false, "embed": "yPIGXsUlROM", "thumb": "https://i.ytimg.com/vi/yPIGXsUlROM/mqdefault.jpg", "removed": false}]}, {"id": "shorts", "label": "Shorts and clips", "desc": "", "items": [{"key": "yt:s01OxfjkILs", "url": "https://www.youtube.com/watch?v=s01OxfjkILs", "title": "Peak Malfoy | Dementors Duel", "channel": "WiseSerpentGentleDove", "kind": "YouTube", "pick": true, "gone": false, "embed": "s01OxfjkILs", "thumb": "https://i.ytimg.com/vi/s01OxfjkILs/mqdefault.jpg", "removed": false}, {"key": "yt:DQBRoaG_wjA", "url": "https://www.youtube.com/watch?v=DQBRoaG_wjA", "title": "Harry saves Malfoy | Sectumsempra is used by Malfoid on Harry Potter", "channel": "KYL0ЯЁП", "kind": "YouTube", "pick": false, "gone": false, "embed": "DQBRoaG_wjA", "thumb": "https://i.ytimg.com/vi/DQBRoaG_wjA/mqdefault.jpg", "removed": false}, {"key": "yt:dloCBqKBiAA", "url": "https://www.youtube.com/watch?v=dloCBqKBiAA", "title": "Malfoid and Potter taking a picture", "channel": "Fiction Files", "kind": "YouTube", "pick": false, "gone": false, "embed": "dloCBqKBiAA", "thumb": "https://i.ytimg.com/vi/dloCBqKBiAA/mqdefault.jpg", "removed": false}, {"key": "yt:XrgsDtHl_Ao", "url": "https://www.youtube.com/watch?v=XrgsDtHl_Ao", "title": "POV: You Give Draconia Malfoy the Golden Snitch… and She Says “Catch Me Instead”", "channel": "Brooklyn | Draconia Fanmade POVs", "kind": "YouTube", "pick": false, "gone": false, "embed": "XrgsDtHl_Ao", "thumb": "https://i.ytimg.com/vi/XrgsDtHl_Ao/mqdefault.jpg", "removed": false}, {"key": "yt:i1imeu77mAM", "url": "https://www.youtube.com/shorts/i1imeu77mAM", "title": "She Smelled the Amortentia… and It Smelled Like HIM 😳 (Part 2)", "channel": "Anigirls Archive", "kind": "Short", "pick": false, "gone": false, "embed": "i1imeu77mAM", "thumb": "https://i.ytimg.com/vi/i1imeu77mAM/mqdefault.jpg", "removed": false}, {"key": "yt:Z2eRKV3kg4A", "url": "https://www.youtube.com/shorts/Z2eRKV3kg4A", "title": "🎬 DRACONIA DAILY LIFE — DAY 14", "channel": "Draconia Malfoy", "kind": "Short", "pick": false, "gone": false, "embed": "Z2eRKV3kg4A", "thumb": "https://i.ytimg.com/vi/Z2eRKV3kg4A/mqdefault.jpg", "removed": false}]}], "notes": {"yt:BIbiTNgPOro": "Compilation", "yt:f9qGkBXZ7H8": "Great series, slight spin off", "yt:G8t1FBAw2zQ": "for the video/images, not the music"}, "publish": true};
+const STORE = "malfoid-recs-notes-v1";
+const SERVED = /^https?:$/.test(location.protocol) && !DATA.publish;
+let local = {};
+try { local = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) {}
+const norm = () => { local.desc = local.desc || {}; local.notes = local.notes || {}; local.removed = local.removed || {}; local.pick = local.pick || {}; };
+norm();
+let saveTimer = null, diskOk = null;
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify(local)); } catch (e) {}
+  if (!SERVED) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(local) });
+      diskOk = r.ok;
+    } catch (e) { diskOk = false; }
+    showSaveState();
+  }, 400);
+}
+function showSaveState() {
+  const el = document.getElementById("savestate");
+  if (!el) return;
+  el.textContent = diskOk ? "Changes save to the Mac." : diskOk === false ? "Not saved to the Mac. Changes stay in this browser only." : (SERVED ? "Changes save to the Mac." : "Changes stay in this browser only.");
+  el.className = "key " + (diskOk === false ? "warn" : "");
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const descOf = g => local.desc[g.id] ?? g.desc ?? "";
+const noteOf = it => local.notes[it.key] ?? DATA.notes[it.key] ?? "";
+const isRemoved = it => local.removed[it.key] ?? !!it.removed;
+const isPick = it => local.pick[it.key] ?? !!it.pick;
+const editing = () => document.body.classList.contains("editing");
+
+function render() {
+  const shown = g => g.items.filter(it => !isRemoved(it));
+  const total = DATA.groups.reduce((n, g) => n + shown(g).length, 0);
+  const nRemoved = DATA.groups.reduce((n, g) => n + g.items.length - shown(g).length, 0);
+  let h = `<h1>${esc(DATA.title)}</h1><p class="sub">${esc(DATA.summary)}</p>
+  <div class="bar"><span class="key">★ marks a top pick. Tap a picture to play the video here. ${total} links.</span></div>`;
+  if (!DATA.publish) h += `<div class="bar">
+    <button class="secondary" id="edit">${editing() ? "Done" : "Edit"}</button>
+    <button class="secondary edit-only" id="copy">Copy edits</button>
+    <span id="savestate" class="key edit-only"></span>
+  </div>${nRemoved && editing() ? `<div class="key">${nRemoved} removed. They show faded here, with a Restore button.</div>` : ""}`;
+  for (const g of DATA.groups) {
+    const d = descOf(g);
+    const items = editing() ? g.items : shown(g);
+    if (!items.length) continue;
+    h += `<div class="label">${esc(g.label)} <span class="num">${shown(g).length}</span></div><div class="indent">`;
+    if (d) h += `<p class="gdesc">${esc(d)}</p>`;
+    h += `<textarea class="edit-only" data-g="${esc(g.id)}" placeholder="Note for this group">${esc(d)}</textarea>`;
+    for (const it of items) {
+      const n = noteOf(it), rm = isRemoved(it);
+      const title = !it.url ? `<span class="t">${esc(it.title)}</span>` :
+        `<a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`;
+      const meta = [isPick(it) ? `<span class="pick">★ pick</span>` : "", it.channel ? `<span>${esc(it.channel)}</span>` : "",
+        `<span>${esc(it.kind)}</span>`, rm ? `<span>removed</span>` : ""].join("");
+      const imgTag = `<img class="thumb" loading="lazy" alt="" src="${esc(it.thumb)}" onerror="this.closest('.item').classList.add('nothumb');this.parentNode.remove()">`;
+      const img = !it.thumb ? "" : it.embed
+        ? `<button class="play" data-v="${esc(it.embed)}" data-short="${it.kind === "Short" ? 1 : ""}" aria-label="Play here">${imgTag}<span class="playtag">Play</span></button>`
+        : `<a href="${esc(it.url)}" target="_blank" rel="noopener" tabindex="-1">${imgTag}</a>`;
+      h += `<div class="item${img ? "" : " nothumb"}${rm ? " removed" : ""}">${img}<div>${title}<div class="meta">${meta}</div>
+        ${n ? `<div class="note">${esc(n)}</div>` : ""}
+        <textarea class="edit-only" data-k="${esc(it.key)}" placeholder="Note for this video">${esc(n)}</textarea>
+        <span class="edit-only"><button class="secondary small" data-star="${esc(it.key)}">${isPick(it) ? "Unstar" : "Star"}</button> <button class="secondary small" data-rm="${esc(it.key)}">${rm ? "Restore" : "Remove"}</button></span></div></div>`;
+    }
+    h += `</div>`;
+  }
+  document.getElementById("app").innerHTML = h;
+  document.querySelectorAll("button.play").forEach(b => b.onclick = () => play(b));
+  document.querySelectorAll("button[data-star]").forEach(b => b.onclick = () => {
+    const it = DATA.groups.flatMap(g => g.items).find(x => x.key === b.dataset.star);
+    local.pick[it.key] = !isPick(it);
+    save(); render();
+  });
+  document.querySelectorAll("button[data-rm]").forEach(b => b.onclick = () => {
+    const it = DATA.groups.flatMap(g => g.items).find(x => x.key === b.dataset.rm);
+    local.removed[it.key] = !isRemoved(it);
+    save(); render();
+  });
+  if (DATA.publish) return;
+  document.getElementById("edit").onclick = toggle;
+  document.getElementById("copy").onclick = copyNotes;
+  document.querySelectorAll("textarea").forEach(t => t.oninput = () => {
+    if (t.dataset.g) local.desc[t.dataset.g] = t.value; else local.notes[t.dataset.k] = t.value;
+    save();
+  });
+  showSaveState();
+}
+function play(b) {
+  const item = b.closest(".item");
+  const old = item.querySelector(".player");
+  if (old) { old.remove(); return; }
+  document.querySelectorAll(".player").forEach(p => p.remove());
+  const watch = `https://www.youtube.com/watch?v=${encodeURIComponent(b.dataset.v)}`;
+  // YouTube refuses embeds with no referrer (error 153), e.g. file:// pages or sandboxed frames with a null origin.
+  if (!/^https?:$/.test(location.protocol) || location.origin === "null") { window.open(watch, "_blank", "noopener"); return; }
+  const wrap = document.createElement("div");
+  wrap.className = "player" + (b.dataset.short ? " short" : "");
+  const f = document.createElement("iframe");
+  f.referrerPolicy = "strict-origin-when-cross-origin";
+  f.src = `https://www.youtube.com/embed/${encodeURIComponent(b.dataset.v)}?autoplay=1&rel=0&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+  f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  f.allowFullscreen = true;
+  f.title = "Video player";
+  wrap.appendChild(f);
+  const alt = document.createElement("a");
+  alt.href = watch; alt.target = "_blank"; alt.rel = "noopener"; alt.className = "meta"; alt.textContent = "Not playing? Open it on YouTube";
+  wrap.appendChild(alt);
+  item.appendChild(wrap);
+}
+function toggle() { document.body.classList.toggle("editing"); render(); }
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); setTimeout(() => t.classList.remove("on"), 1800); }
+async function copyNotes() {
+  const out = { desc: {}, notes: {}, removed: Object.keys(local.removed).filter(k => local.removed[k]), pick: local.pick };
+  for (const g of DATA.groups) {
+    if (descOf(g) !== (g.desc || "")) out.desc[g.id] = descOf(g);
+    for (const it of g.items) if (noteOf(it) !== (DATA.notes[it.key] || "")) out.notes[it.key] = noteOf(it);
+  }
+  const text = JSON.stringify(out, null, 1);
+  try { await navigator.clipboard.writeText(text); toast("Edits copied"); }
+  catch (e) { prompt("Copy these edits:", text); }
+}
+(async () => {
+  if (SERVED) {
+    try {
+      const r = await fetch("edits.json", { cache: "no-store" });
+      // Merge: edits saved on the Mac win, but notes typed in this browser before saving existed are kept.
+      const disk = r.ok ? await r.json() : {};
+      for (const m of ["desc", "notes", "removed", "pick"]) local[m] = { ...(local[m] || {}), ...(disk[m] || {}) };
+      norm(); save();
+    } catch (e) {}
+  }
+  render();
+})();
+</script>
+</body>
+</html>
