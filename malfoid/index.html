@@ -79,15 +79,19 @@ let local = {};
 try { local = JSON.parse(localStorage.getItem(STORE) || "{}"); } catch (e) {}
 const norm = () => { local.desc = local.desc || {}; local.notes = local.notes || {}; local.removed = local.removed || {}; local.pick = local.pick || {}; };
 norm();
-let saveTimer = null, diskOk = null;
+// diskVersion is the version of edits.json this page loaded. The server refuses a save (409) when
+// the file changed since then, so an old tab cannot overwrite newer edits.
+let saveTimer = null, diskOk = null, diskVersion = "", stale = false, buildFailed = false;
 function save() {
   try { localStorage.setItem(STORE, JSON.stringify(local)); } catch (e) {}
-  if (!SERVED) return;
+  if (!SERVED || stale) { showSaveState(); return; }
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try {
-      const r = await fetch("save", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(local) });
+      const r = await fetch("save", { method: "POST", headers: { "Content-Type": "application/json", "X-Base-Version": diskVersion }, body: JSON.stringify(local) });
       diskOk = r.ok;
+      if (r.ok) { diskVersion = r.headers.get("X-Version") ?? diskVersion; buildFailed = r.headers.get("X-Build") === "failed"; }
+      if (r.status === 409) stale = true;
     } catch (e) { diskOk = false; }
     showSaveState();
   }, 400);
@@ -95,7 +99,8 @@ function save() {
 function showSaveState() {
   const el = document.getElementById("savestate");
   if (!el) return;
-  el.textContent = diskOk ? "Changes save to the Mac." : diskOk === false ? "Not saved to the Mac. Changes stay in this browser only." : (SERVED ? "Changes save to the Mac." : "Changes stay in this browser only.");
+  if (stale) { el.textContent = "Edits changed somewhere else. Reload the page to get them. Changes made here since then stay in this browser only."; el.className = "key warn"; return; }
+  el.textContent = diskOk ? (buildFailed ? "Saved to the Mac, but the page rebuild failed." : "Changes save to the Mac.") : diskOk === false ? "Not saved to the Mac. Changes stay in this browser only." : (SERVED ? "Changes save to the Mac." : "Changes stay in this browser only.");
   el.className = "key " + (diskOk === false ? "warn" : "");
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -201,6 +206,7 @@ async function copyNotes() {
       const r = await fetch("edits.json", { cache: "no-store" });
       // Merge: edits saved on the Mac win, but notes typed in this browser before saving existed are kept.
       const disk = r.ok ? await r.json() : {};
+      diskVersion = r.ok ? (r.headers.get("X-Version") ?? "") : "";
       for (const m of ["desc", "notes", "removed", "pick"]) local[m] = { ...(local[m] || {}), ...(disk[m] || {}) };
       norm(); save();
     } catch (e) {}
