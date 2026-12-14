@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+#
+# roleplay-roll — pick a character for the Claude Code roleplay bookends.
+#
+# Prints a hook JSON envelope naming one character from ../roster.tsv. On its
+# own it runs as a UserPromptSubmit hook on EVERY prompt in EVERY project. In
+# the author's dotfiles no hook is registered: the roleplay-bookends mod
+# (ai/mods/roleplay-bookends) runs `roleplay-roll --votes` once per typed
+# prompt and parses this envelope.
+#
+# Two-stage: a UNIVERSE is chosen by weight, then a character within it, also by
+# weight. Everything weighs 1 unless an @universe or @character line in the roster
+# says otherwise, and weight 0 means it never rolls. See the header comment in the
+# roster for why, and `--check` for the odds that result.
+#
+# THIS SCRIPT FAILS OPEN, DELIBERATELY. Missing roster, unreadable file, broken
+# awk, empty result — every failure path prints nothing and exits 0. A hook that
+# errors or emits garbage degrades every prompt the user ever sends, so the only
+# acceptable failure is a silently missing bookend. Never add `set -e` here, and
+# never let a diagnostic reach stdout: stdout is parsed as JSON by Claude Code.
+#
+# Usage:
+#   roleplay-roll            # hook JSON envelope (the default)
+#   roleplay-roll --votes    # the same, plus a vote id in the tag and a line in
+#                            # the roll log. Only the hook (or the mod) should
+#                            # pass it: a run by hand writes the real log, so set
+#                            # ROLEPLAY_ROLL_LOG= (empty) for a test run
+#   roleplay-roll --plain    # just the character line, for eyeballing and tests
+#   roleplay-roll --list     # the whole roster grouped by universe
+#   roleplay-roll --check    # validate the roster: counts, odds, duplicate emoji/names
+#   roleplay-roll --roster   # one tab-separated row per character, for programs:
+#                            # universe, name, emoji, traits, signature, the
+#                            # universe's share of rolls and the character's
+#                            # overall share, both as fractions (0.0122 = 1.22%)
+#   roleplay-roll --odds     # the same odds as a table people can read: each
+#                            # universe's share of rolls (ROLL), each character's
+#                            # overall share (ODDS) and its share inside its own
+#                            # universe (INSIDE, what --universe=NAME rolls),
+#                            # least likely first, column names above and below
+#   roleplay-roll --help     # usage (also -h or help); wins over every other
+#                            # argument and needs no roster
+#
+# An unknown argument is hook mode, so a hook line newer than this script still
+# gets a roll. Only when stdin is a terminal (a person typed it) does it print
+# usage on stderr and exit 2 instead. A hook's stdin is a JSON pipe, and exit 2
+# from a UserPromptSubmit hook would block the prompt.
+#
+# Two filters for a roll (hook, --votes or --plain), each one word with "=":
+#   --universe=NAME   skip stage 1 and roll within this universe (exact name).
+#                     A universe benched with "@universe | NAME | 0" still
+#                     rolls when named; one with no member that can roll, or a
+#                     name that matches nothing, prints nothing (fails open).
+#                     The mod's universe mode passes it on every prompt.
+#   --not=NAME        never this character, unless nobody else in the chosen
+#                     universe can roll. Stops a back-to-back repeat.
+#
+# Signature lines: a character may declare its one famous quote in an optional
+# 5th field. Each roll then decides whether that line is unlocked or spent, at
+# ROLEPLAY_CATCHPHRASE odds (default 1/3). The point is that the quote stays
+# available but stops being the default -- an unconditional ban was the previous
+# design and it was too blunt.
+#
+# Env:
+#   ROLEPLAY_ROSTER       override the roster path (used by the tests)
+#   ROLEPLAY_SEED         force the RNG seed, making a roll reproducible (tests)
+#   ROLEPLAY_CATCHPHRASE  "N/M" odds that a signature line is unlocked.
+#                         Default 1/3. "0/1" never, "1/1" always. Unparseable
+#                         values fall back to the default rather than erroring.
+#   ROLEPLAY_ROLL_LOG     where --votes logs each roll's vote id (time, id,
+#                         character, universe). Default
+#                         $XDG_STATE_HOME/roleplay/rolls.tsv; empty logs nothing.
+#
+# Votes are opt-in because this directory is shared as-is, and the thing that
+# reads the ids is not in it: in the dotfiles, the roleplay-bookends mod's
+# vote buttons (or, stand-alone, a Hammerspoon seed reading a hammerspoon://
+# link) record a vote by its id. With
+# no receiver, an id in every tag is noise and the log only grows. The opt-in
+# is a flag on the hook command, not an env var in settings.json, because the
+# settings "env" block also reaches every Bash call, so a run by hand would log.
+
+set -uo pipefail
+
+usage() {
+    cat <<'EOF'
+Usage: roleplay-roll [MODE] [--votes] [--universe=NAME] [--not=NAME]
+
+Pick a character for the roleplay bookends from the roster.
+
+Modes (the first one given wins):
+  (none)            hook mode: print the UserPromptSubmit hook JSON envelope
+  --votes           hook mode, plus a vote id in the tag and a line in the
+                    roll log (only the hook or the mod should pass it)
+  --plain           just the character line
+  --list            the whole roster grouped by universe
+  --check           validate the roster: counts, odds, duplicate emoji/names
+  --roster          one tab-separated row per character, for programs
+  --odds            the odds as a table people can read: ROLL (the universe),
+                    ODDS (the character overall) and INSIDE (the character
+                    inside its universe, what --universe=NAME rolls)
+  -h, --help        this help
+
+Filters for a roll (hook, --votes, --plain); --roster and --odds ignore them:
+  --universe=NAME   roll only inside this universe (exact name)
+  --not=NAME        never this character, unless nobody else can roll
+
+The bare words plain, list, check, roster, odds and help work too.
+An unknown option prints this help and exits 2 only when stdin is a terminal;
+otherwise it is hook mode, so a hook never fails on it.
+
+Env:
+  ROLEPLAY_ROSTER       override the roster path
+  ROLEPLAY_SEED         force the RNG seed, making a roll reproducible
+  ROLEPLAY_CATCHPHRASE  "N/M" odds that a signature line is unlocked (default 1/3)
+  ROLEPLAY_ROLL_LOG     where --votes logs each roll; empty logs nothing
+EOF
+}
+
+# --votes may come alone or with another mode; alone it means hook mode. Any
+# other unknown argument is hook mode too, so a settings file newer or older
+# than this script still gets a plain roll rather than nothing. The one
+# exception is a person at a terminal: stdin is then a tty, never the JSON
+# pipe a hook gets, so a typo prints usage on stderr and exits 2. Exit 2 from
+# a UserPromptSubmit hook blocks the prompt, which is why a hook never gets it.
+# Help wins over every other argument and runs before the roster is looked up.
+votes=
+mode=
+only_u=
+not_c=
+help=
+unknown=
+for arg in "$@"; do
+    case $arg in
+        --votes)            votes=1 ;;
+        -h | --help | help) help=1 ;;
+        --plain | plain)    mode=${mode:-plain} ;;
+        --list  | list)     mode=${mode:-list}  ;;
+        --check | check)    mode=${mode:-check} ;;
+        --roster | roster)  mode=${mode:-roster} ;;
+        --odds | odds)      mode=${mode:-odds} ;;
+        --universe=*)       only_u=${arg#--universe=} ;;
+        --not=*)            not_c=${arg#--not=} ;;
+        *)                  unknown=${unknown:-$arg}; mode=${mode:-hook} ;;
+    esac
+done
+mode=${mode:-hook}
+
+if [ -n "$help" ]; then
+    usage
+    exit 0
+fi
+if [ -n "$unknown" ] && [ -t 0 ]; then
+    { printf 'roleplay-roll: unknown option: %s\n' "$unknown"; usage; } >&2
+    exit 2
+fi
+
+# Resolve the roster relative to this script, not to $HOME, so a clone or
+# worktree elsewhere uses its own copy — same reasoning as run_tests.py deriving
+# DOTFILES from __file__.
+#
+# The symlink walk is load-bearing, not defensive tidiness: the copy of this
+# script that actually runs is reached through one. `bin/roleplay-roll` in the
+# dotfiles root is a symlink into this directory (that is what keeps PATH and the
+# hook registration unchanged while the subsystem lives in roleplay/), and anyone
+# installing this elsewhere will link it onto their PATH the same way. Without
+# the walk, `dirname $BASH_SOURCE` yields the *symlink's* directory — bash does
+# not resolve it — so the roster lookup lands next to the link and misses. That
+# failure is silent by design, which is exactly why it must not be possible.
+#
+# `pwd -P` alone is not a substitute: it resolves symlinked *directories*, and
+# the link here is on the file.
+self_src=${BASH_SOURCE[0]}
+while [ -L "$self_src" ]; do
+    link_dir=$(cd -- "$(dirname -- "$self_src")" >/dev/null 2>&1 && pwd -P) || exit 0
+    self_src=$(readlink -- "$self_src") || exit 0
+    case $self_src in
+        /*) ;;                          # absolute target, use as-is
+        *)  self_src=$link_dir/$self_src ;;   # relative target, resolve against the link
+    esac
+done
+self_dir=$(cd -- "$(dirname -- "$self_src")" >/dev/null 2>&1 && pwd -P) || exit 0
+roster=${ROLEPLAY_ROSTER:-$self_dir/../roster.tsv}
+
+# Redundant with the `|| exit 0` on the awk capture below, which already catches
+# a missing or unreadable file. Kept as the explicit statement of intent; a
+# mutation test confirms the fallback holds on its own if this line goes.
+[ -r "$roster" ] || exit 0
+
+# bash seeds $RANDOM per process, so consecutive invocations differ. Do not let
+# awk call srand() with no argument instead: that seeds from time-of-day at
+# one-second resolution, so two prompts sent in the same second would get the
+# same character.
+seed=${ROLEPLAY_SEED:-$(( (RANDOM << 15) ^ RANDOM ))}
+
+# Signature-line odds as N/M. Every rejection path keeps the 1/3 default rather
+# than erroring, because this script fails open.
+sig_num=1
+sig_den=3
+raw=${ROLEPLAY_CATCHPHRASE:-}
+if [ -n "$raw" ]; then
+    slashes=${raw//[!\/]/}
+    n=${raw%%/*}
+    d=${raw##*/}
+    case "$slashes:$n:$d" in
+        /:*[!0-9]*:* | /:*:*[!0-9]* | /::* | /:*:) ;;   # non-numeric or empty
+        /:*:*) [ "$d" -gt 0 ] 2>/dev/null && { sig_num=$n; sig_den=$d; } ;;
+    esac
+fi
+
+awk_prog='
+function trim(s) { sub(/^[ \t]+/, "", s); sub(/[ \t]+$/, "", s); return s }
+# Index into w[1..n], chosen in proportion to the weights. Takes exactly one
+# rand(), and with all weights equal it lands where int(rand() * n) + 1 would, so
+# an unweighted roster rolls what it always did for a given seed. A zero weight
+# adds nothing to the running total, so r < c can never select it. The last
+# positive index is the fallback for floating-point rounding at the top end.
+function wpick(w, n,    i, sum, r, c, last) {
+    sum = 0
+    for (i = 1; i <= n; i++) sum += w[i]
+    r = rand() * sum
+    c = 0
+    for (i = 1; i <= n; i++) {
+        if (w[i] <= 0) continue
+        last = i
+        c += w[i]
+        if (r < c) return i
+    }
+    return last
+}
+# The two names come in through the environment, not -v: -v reads escapes,
+# so a backslash in a name would never match.
+BEGIN { FS = "|"; srand(seed); nu = 0; only_u = ENVIRON["RR_UNIVERSE"]; not_c = ENVIRON["RR_NOT"] }
+/^[ \t]*#/ { next }
+# Weight lines. These can sit anywhere in the file, because they are applied in
+# END. A malformed one leaves the weight at 1 and is reported by --check.
+/^[ \t]*@/ {
+    dk = trim($1); dn = trim($2); dv = trim($3)
+    if (NF != 3 || dn == "" || dv !~ /^[0-9]*\.?[0-9]+$/ ||
+        (dk != "@universe" && dk != "@character"))
+        badw[++nbadw] = trim($0)
+    else if (dk == "@universe")
+        uw[dn] = dv + 0
+    else
+        cw[dn] = dv + 0
+    next
+}
+NF < 4 { next }
+{
+    u = trim($1); n = trim($2); e = trim($3); t = trim($4)
+    s = (NF >= 5) ? trim($5) : ""
+    if (u == "" || n == "") next
+    if (!(u in seen)) { seen[u] = 1; uname[++nu] = u }
+    k = ++count[u]
+    name[u, k] = n; emo[u, k] = e; trait[u, k] = t; sig[u, k] = s
+    if (s != "") nsig++
+    if (n in namedup) { dupname[n] = 1 }
+    namedup[n] = 1
+    if (e != "" && (e in emodup)) { dupemo[e] = 1 }
+    emodup[e] = 1
+    total++
+}
+END {
+    if (nu == 0) exit 1
+
+    # Resolve weights. A universe whose members all weigh 0 has nobody to offer,
+    # so it must weigh 0 at stage 1 too, or a roll could land on it and find no one.
+    wsum = 0
+    for (i = 1; i <= nu; i++) {
+        u = uname[i]
+        usum[u] = 0
+        for (k = 1; k <= count[u]; k++) {
+            cwt[u, k] = (name[u, k] in cw) ? cw[name[u, k]] : 1
+            usum[u] += cwt[u, k]
+        }
+        ueff[i] = (usum[u] > 0) ? ((u in uw) ? uw[u] : 1) : 0
+        wsum += ueff[i]
+    }
+
+    # Roster mode: the --check odds as data. No rand() is used, like --list.
+    if (mode == "roster") {
+        for (i = 1; i <= nu; i++) {
+            u = uname[i]
+            uodds = (wsum > 0) ? ueff[i] / wsum : 0
+            for (k = 1; k <= count[u]; k++) {
+                codds = (usum[u] > 0) ? uodds * cwt[u, k] / usum[u] : 0
+                printf "%s\t%s\t%s\t%s\t%s\t%.6f\t%.6f\n", u, name[u, k], emo[u, k], trait[u, k], sig[u, k], uodds, codds
+            }
+        }
+        exit 0
+    }
+
+    # Odds mode: the roster odds as a table. One line per character: three sort
+    # keys, then the row text, which bash sorts and cuts. ROLL and ODDS go
+    # through the same 6-decimal strings as --roster, so they print exactly what
+    # the roster pipeline in the docs prints. INSIDE is weight over the
+    # universe total, which is what stage 2 rolls under --universe=NAME.
+    if (mode == "odds") {
+        for (i = 1; i <= nu; i++) {
+            u = uname[i]
+            uodds = (wsum > 0) ? ueff[i] / wsum : 0
+            ustr = sprintf("%.6f", uodds)
+            for (k = 1; k <= count[u]; k++) {
+                codds = (usum[u] > 0) ? uodds * cwt[u, k] / usum[u] : 0
+                cstr = sprintf("%.6f", codds)
+                inside = (usum[u] > 0) ? cwt[u, k] / usum[u] : 0
+                printf "%s\t%s\t%s\t%-22s %5.1f%%  │  %-28s %5.2f%%  │  %5.1f%%\n", ustr, u, cstr, u, (ustr + 0) * 100, name[u, k], (cstr + 0) * 100, inside * 100
+            }
+        }
+        exit 0
+    }
+
+    if (mode == "list" || mode == "check") {
+        off = 0
+        for (i = 1; i <= nu; i++) {
+            u = uname[i]
+            uodds = (wsum > 0) ? ueff[i] / wsum : 0
+            if (mode == "check")
+                printf "%s  (%d members, %.2f%% of rolls, weight %g)\n", u, count[u], 100 * uodds, ueff[i]
+            else
+                printf "%s  (%d)%s\n", u, count[u], (ueff[i] > 0 ? "" : "   [off]")
+            for (k = 1; k <= count[u]; k++) {
+                codds = (usum[u] > 0) ? uodds * cwt[u, k] / usum[u] : 0
+                if (codds == 0) off++
+                wnote = (cwt[u, k] == 0) ? "   [off]" : \
+                        ((cwt[u, k] != 1) ? sprintf("   [weight %g]", cwt[u, k]) : "")
+                snote = (sig[u, k] != "") ? "   [sig: " sig[u, k] "]" : ""
+                if (mode == "check")
+                    printf "    %5.2f%%  %s %s%s%s\n", 100 * codds, emo[u, k], name[u, k], wnote, snote
+                else
+                    printf "    %s %s%s%s\n", emo[u, k], name[u, k], wnote, snote
+            }
+        }
+        printf "\n%d characters across %d universes\n", total, nu
+        if (off > 0) printf "%d of them are off (weight 0) and never roll\n", off
+        if (mode == "check") {
+            if (sig_den > 0)
+                printf "signature lines: %d characters have one, unlocked %d/%d of rolls (%.0f%%)\n",
+                       nsig, sig_num, sig_den, 100.0 * sig_num / sig_den
+            else
+                printf "signature lines: %d characters have one, odds misconfigured\n", nsig
+            bad = 0
+            for (d in dupname) { printf "DUPLICATE NAME:  %s\n", d; bad = 1 }
+            for (d in dupemo)  { printf "DUPLICATE EMOJI: %s\n", d; bad = 1 }
+            if (!bad) printf "no duplicate names or emoji\n"
+            # A misspelled name in a weight line would otherwise do nothing, silently.
+            for (x in uw) if (!(x in seen))    printf "UNKNOWN UNIVERSE IN WEIGHT: %s\n", x
+            for (x in cw) if (!(x in namedup)) printf "UNKNOWN CHARACTER IN WEIGHT: %s\n", x
+            for (i = 1; i <= nbadw; i++)       printf "BAD WEIGHT LINE: %s\n", badw[i]
+            if (wsum <= 0) printf "NOTHING CAN ROLL: every weight is 0\n"
+        }
+        exit 0
+    }
+
+    # Every weight 0 means there is nothing to pick. Fail open, like any other
+    # empty result.
+    if (wsum <= 0) exit 1
+
+    # Stage 1: universe by weight, or the one --universe names. Both flags
+    # are only read here and below, so a roll without them takes the same
+    # rand() calls as before and every seeded test still holds.
+    if (only_u != "") {
+        if (!(only_u in seen) || usum[only_u] <= 0) exit 1
+        u = only_u
+    } else
+        u = uname[wpick(ueff, nu)]
+    # Stage 2: character within it, by weight. --not zeroes one weight, unless
+    # that leaves nobody. wpick still takes exactly one rand().
+    left = 0
+    for (k = 1; k <= count[u]; k++) {
+        mw[k] = cwt[u, k]
+        if (not_c != "" && name[u, k] == not_c) mw[k] = 0
+        left += mw[k]
+    }
+    if (left <= 0) for (k = 1; k <= count[u]; k++) mw[k] = cwt[u, k]
+    k = wpick(mw, count[u])
+    # The guillemets and em-dash are literal UTF-8 in the program text. awk moves
+    # them through as opaque bytes, which is portable; \xNN escapes are not (BSD
+    # awk on macOS does not read them the way gawk does).
+    # Hook mode first prints name TAB universe on a line of its own, for the
+    # roll log. Bash splits it off before anything reaches stdout.
+    if (mode == "hook") printf "%s\t%s\n", name[u, k], u
+    printf "«%s» %s %s — %s", name[u, k], emo[u, k], u, trait[u, k]
+
+    # Stage 3: is the signature line unlocked this roll? Placed after the two
+    # picks above so adding it did not shift their rand() stream and invalidate
+    # every seeded test. NOTE: awk_prog is single-quoted in bash, so no
+    # apostrophes may appear anywhere in this program -- one here cost a debug
+    # cycle already.
+    s = sig[u, k]
+    if (s != "") {
+        if (sig_den > 0 && rand() * sig_den < sig_num)
+            printf " || SIGNATURE LINE UNLOCKED (%d/%d roll) — you may use: %s",
+                   sig_num, sig_den, s
+        else
+            printf " || signature line spent this roll — do not use %s; reach for a less-worn part of the character instead", s
+    }
+}
+'
+
+line=$(RR_UNIVERSE=$only_u RR_NOT=$not_c awk -v seed="$seed" -v mode="$mode" \
+           -v sig_num="$sig_num" -v sig_den="$sig_den" \
+           "$awk_prog" "$roster" 2>/dev/null) || exit 0
+[ -n "$line" ] || exit 0
+
+# The --odds column names, printed above the rows and again below them: the
+# most likely rows sort last, so `--odds | tail` still shows what each means.
+odds_header() {
+    printf '%-22s %6s  │  %-28s %6s  │  %6s\n' UNIVERSE ROLL CHARACTER ODDS INSIDE
+}
+
+case $mode in
+    list | check | plain | roster)
+        printf '%s\n' "$line"
+        ;;
+    odds)
+        # The sort and cut of the roster pipeline in the docs, with no locale
+        # override, so both order rows the same in whatever locale they run.
+        # Ties: sort without -s falls back to the whole line. In a benched
+        # universe every row has keys 0.000000, its universe and 0.000000,
+        # whatever its weight, so lines tied on all three keys can have
+        # different INSIDE values. The order still matches the pipeline: the
+        # whole-line fallback compares the character name, which comes before
+        # the INSIDE suffix. Rows that are equal up to the suffix strip to the
+        # same text, so their order cannot change the result.
+        odds_header
+        printf '%s\n' "$line" | sort -t "$(printf '\t')" -k1,1g -k2,2 -k3,3g | cut -f4-
+        odds_header
+        printf '\n'
+        printf '%s\n' \
+            'ROLL    chance that a roll picks this universe (stage 1)' \
+            'ODDS    chance that a random-mode roll picks this character (ROLL x INSIDE)' \
+            'INSIDE  chance of this character in one roll inside its universe (universe mode), before the no-repeat rule'
+        ;;
+    *)
+        # Split off the "name TAB universe" line that hook mode prints first.
+        case $line in
+            *$'\n'*) meta=${line%%$'\n'*}; line=${line#*$'\n'} ;;
+            *)       meta= ;;
+        esac
+        [ -n "$line" ] || exit 0
+
+        # Vote id: 4 random base-36 characters, one per roll. The bookends put
+        # it in their vote buttons or links, and the roll log maps it back to the
+        # character, so a link need not carry the name or the line. The line
+        # stays findable by searching the transcripts for the id. All of this
+        # happens only with --votes (see the header).
+        vote_id=
+        n=$(( ((RANDOM << 15) ^ RANDOM) % 1679616 ))
+        b36=0123456789abcdefghijklmnopqrstuvwxyz
+        for _ in 1 2 3 4; do
+            vote_id=${b36:n%36:1}$vote_id
+            n=$(( n / 36 ))
+        done
+        # Roll log: time, id, character, universe. ROLEPLAY_ROLL_LOG overrides
+        # the path; set it empty to log nothing. A failed write is not an
+        # error, but it drops the id from the tag: a vote on an id the log
+        # does not hold could never be traced back to its character.
+        # ${log%/*} and the -d guard avoid a dirname and a mkdir fork on
+        # every prompt; this runs before each one.
+        state_home=${XDG_STATE_HOME:-${HOME:-}/.local/state}
+        log=${ROLEPLAY_ROLL_LOG-$state_home/roleplay/rolls.tsv}
+        logged=
+        if [ -n "$votes" ] && [ -n "$log" ] && [ -n "$meta" ]; then
+            # An id already in the log would make votes on two rolls look
+            # alike: draw again, a few times at most. One grep per prompt.
+            for _ in 1 2 3 4 5; do
+                [ -r "$log" ] && grep -q -F "	$vote_id	" "$log" 2>/dev/null || break
+                n=$(( ((RANDOM << 15) ^ RANDOM) % 1679616 ))
+                vote_id=
+                for _ in 1 2 3 4; do
+                    vote_id=${b36:n%36:1}$vote_id
+                    n=$(( n / 36 ))
+                done
+            done
+            log_dir=${log%/*}
+            {
+                { [ "$log_dir" = "$log" ] || [ -d "$log_dir" ] || mkdir -p -- "$log_dir"; } &&
+                printf '%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$vote_id" "$meta" >> "$log"
+            } >/dev/null 2>&1 && logged=1
+        fi
+        [ -n "$logged" ] && line="$line || vote id: $vote_id"
+
+        # Escape for JSON. The roster is allowed to contain quotes (Kusanagi's
+        # entry has some), so this is not optional.
+        esc=$(printf '%s' "$line" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g') || exit 0
+        printf '{"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"[🎭 Character Roll: %s]"}}' "$esc"
+        ;;
+esac

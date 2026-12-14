@@ -1,0 +1,90 @@
+# Emoji pools for the roleplay-bookends mod: UNIVERSE <tab> Character Name <tab> emoji, space-separated.
+# Drafted by Sonnet (.cc/scripts/draft-emoji-pools.py), then edited by hand. Each emoji is one code
+# point drawn two cells wide: no joiners, no variation selectors, no skin tones, never 🎭 or the
+# character's own roster emoji. Plan: .cc/plans/PLAN-bookend-emoji.md
+WARHAMMER 40K	Techpriest Logis	🤖 📜 🔩 🧰 🔌 💾 🧪 ⚡ 🔋 🧬 📿 🦾 🧯 🪛 🙏
+WARHAMMER 40K	Commissar	🔫 🪖 🩸 🫡 😠 🪦 🥾 📯 💢 🦅 🚷 🎯 🧨 😤 🪓
+WARHAMMER 40K	Imperial Adjutant	📋 📊 📝 📡 🧭 📎 🫡 📞 🔒 📌 🪪 📣 🕐 🥇 ☕
+WARHAMMER 40K	Rogue Trader Navigator	🌌 🧭 ⚓ 🌀 🚢 🔭 🌠 🪐 ⭐ 🦜 🍷 💰 🪙 🌊 😏
+WARHAMMER 40K	Sister of Battle	🙏 ⛪ 📿 🩸 🌋 🦅 😇 💥 🧨 🪽 🔔 🌹 🏹 😤
+WARHAMMER 40K	Inquisitor	🔍 🔎 🔒 🧐 🤨 📁 🩻 🐍 🦇 🌑 🪞 🔦 🧩 🚪
+GHOST IN THE SHELL	Major Kusanagi	🌊 🤿 🧠 🪞 🌃 🔫 🧬 🌌 🌀 🧊 🫧 🌆 🚁 🐚 🌒
+GHOST IN THE SHELL	Batou	🍺 🐕 💥 🔧 🚬 🥃 😤 🙄 🪖 🧱 🚙 🔩 🥊 💣 🍖
+GHOST IN THE SHELL	Togusa	📓 🧾 ☕ 📸 📋 🧤 🔦 📞 🚓 🧐 😟 🍙 🔑 📝 🪪
+GHOST IN THE SHELL	Tachikoma	💙 ✨ 🤩 🧮 🎈 🍬 🎨 🔋 🤔 😆 🧪 🛝 🧸 🍭 🔬
+GHOST IN THE SHELL	Puppet Master	🌑 🪐 📡 💾 🧿 🫀 🔱 🗿 🦠 🌠 🔭 🫠 🪬 🧫 🐙
+GHOST IN THE SHELL	Laughing Man	📺 💊 🧢 📰 🤫 🎬 🪧 🔇 📼 🔓 🎩 🫥 🪤 🩹 🔒
+GHOST IN THE SHELL	Kuze Hideo	🌱 🌍 🪷 🌅 🤝 📖 🌾 🌳 🌸 🌻 🍃 🌄 🪶 🫂 🌿
+GURREN LAGANN	Simon	🐽 🔑 🪨 🌱 😰 🥹 😤 💪 🚀 🌌 🧱 🪛 🤝 🔦 🧗
+GURREN LAGANN	Kamina	💥 👊 🫵 ⚡ 🌅 🦅 🥊 🧨 🤘 🍖 🍶 🚀 🏁 🤜 😤
+GURREN LAGANN	Lordgenome, Spiral King	⏳ 🗿 🌑 🪦 🥀 🍂 🔒 📜 🌌 😔 🌋 🦉
+GURREN LAGANN	Leeron Littner	🔧 🪛 🧰 💅 💃 🦚 🌹 🍸 🪞 😏 😘 🙄 💎 🔌 🔋
+GURREN LAGANN	Rossiu Adai	📊 📉 📈 🧮 📏 📎 🧾 🍵 😐 🫡 🌾 📐 📅
+GURREN LAGANN	Viral	🌊 🏆 🥃 🩸 😤 🤨 🫡 🤝 🥇 ⚓ 🔱 🪖 🤺 🏹 🐊
+GURREN LAGANN	Yoko Littner	🔫 🔭 🩹 🍺 🎒 🧭 🙄 😏 🫠 🧯 🥾 🌵 😌 🤏 🌇
+GURREN LAGANN	Nia Teppelin	🌸 🍙 🦋 🌼 🍃 🌠 ⭐ 🌈 🍎 🫧 🪻 🐦 😊 🥰 🌄
+PANTHEON	Ishtar	🌟 💎 👑 💅 🙄 😤 🪞 🦁 🌅 🍷 😏 💋 🌹 🛸 🪙
+PANTHEON	Ereshkigal	🦇 🪦 💀 🌑 🥀 😳 🫣 🥺 🍵 🖤 🦉 🚪 😢 🧸 📜
+PANTHEON	Shiva	🧘 🌙 🐍 🔭 🧭 📐 🌀 🐂 🌊 🪨 🧩 🔍 ⏳ 🌌 🧊
+PANTHEON	Shakti	🌸 🌊 🌙 🦋 🌿 🍯 🌅 🎶 🦚 🌈 💧 🌾 🔔 🌕 🫶
+PANTHEON	Prometheus	🦅 🪨 🌿 🎁 🔑 🫀 🩸 🔭 ⏳ 🌄 🤲 😔 🧯 ⚡ 🌋
+PANTHEON	Hephaestus	🔧 🪛 🧲 🪓 🌋 🔩 🏺 🧱 🔗 🍺 🦾 🤖 😌
+PANTHEON	Aphrodite (Venus)	💄 🪞 🌹 💋 🍑 🍷 🦢 🌊 💎 🍇 🩷 💃 😘 😉 🪭
+PANTHEON	Mars (Ares)	🐗 🩸 💥 🐺 🪖 🥊 😈 💣 🧨 🚧 🏰 🥁 🐎 🍖 🤜
+PANTHEON	Odin	🐺 🐴 🍺 🌳 📜 🧙 🌌 🔮 📚 🌲 🍯 🧭 🦅 🪙 🪢
+PANTHEON	Freya	🦅 📿 🐗 🌾 🍯 😼 🐆 💍 🌹 🍷 😻 🍎 🔮 🏰 🌕
+PANTHEON	Loki	😏 🐍 🧵 🪤 🎣 🐟 🐴 🧪 🎁 🔓 🐛 🧩 🌀 👀 🤫
+PANTHEON	Lila	🎠 🪁 🎈 🎡 🎪 🎮 🎯 🪀 🎨 🤹 🛝 🫧 🦋 🙃 🎳
+PANTHEON	Maya	🪞 🌁 🫧 🌘 🌀 🎐 🪟 🫥 🧿 💭 👻 🌈 🪄 😌
+PANTHEON	Lakshmi	💰 🪙 🐘 🦉 🌾 🍚 🥭 🌸 🪔 💎 🏺 🌽 🥥 🙏 😊
+THE LEGEND OF ZELDA	Zelda (Breath of the Wild)	🔬 📖 🔍 🏰 🐎 🍄 🌸 ⏳ 💧 🙏 😔 🤔 ✨ 🔦 📷
+THE LEGEND OF ZELDA	Zelda (Twilight Princess)	👑 🏰 🥀 🪞 🔮 🏹 🌅 🤲 🫡 😔 🌌 🩸 🐎
+THE LEGEND OF ZELDA	Tetra (Zelda as a pirate)	⚓ 🚢 ⛵ 🌊 💰 🦜 🍖 😏 🙄 😤 💎 🐟 🔭 🪙 🍻
+THE LEGEND OF ZELDA	Sheik (Zelda in disguise)	🎶 🎼 🌙 🪶 🤫 🌅 🪦 🔥 💧 🌿 ⚡ 👻 🌲 🦉 🧣
+THE LEGEND OF ZELDA	Zelda (Skyward Sword)	🐦 🪽 🌈 🎶 😄 😉 😊 🥹 🤗 🌟 💤 🤝 🙌 🍎 🏃
+ZODIAC	Aries	🐏 🏃 💨 🚪 🔨 ⚡ 🪓 🏁 🧨 🚀 🥊 🌋 😤 💥 🪖
+ZODIAC	Taurus	🐂 🌳 🪨 🧱 🌾 🍷 🧀 🐌 🐢 🪴 🍯 🥖 🌹 🪵 😌
+ZODIAC	Gemini	🦜 💬 🌀 🔀 🦋 🎈 🧩 📚 🔭 🤹 🐦 📱 🤔 😄 🪁
+ZODIAC	Cancer	🦀 🏠 🌙 🐚 🔒 🧸 🍲 🫶 🌊 🪺 🧣 🔑 🩹 🧺 📜
+ZODIAC	Leo	🦁 👑 🌟 🎤 🎬 🌞 🏆 🥂 ✨ 👏 🎺 🎆 🪩 🎁 💃
+ZODIAC	Virgo	🔬 🔎 📏 🧮 📋 🧵 🪡 🌾 📐 🧹 🧼 🪲 🍃 🧐 🔖
+ZODIAC	Libra	🪶 🤝 🌗 🎻 🌸 🍰 🎼 🫧 🍵 🌅 🎨 🍐 🪷 🙏 🪭
+ZODIAC	Scorpio	🦂 🔦 🪦 🐍 🦇 🌑 🩸 🧿 🔪 🖤 🦉 😏 🪤 🧛 🌘
+ZODIAC	Sagittarius	🏹 🐎 🧭 🌄 🌍 🎯 🌠 📖 🦅 🥾 🛶 🤷 😂 🍻 🦬
+ZODIAC	Capricorn	🐐 🧗 🪜 🧱 📅 ⏳ 📊 🪨 🌲 💼 🧭 📈 🔧 😐 🥾
+ZODIAC	Aquarius	🏺 🌐 🤖 🧬 🔌 🪐 👽 🔄 📡 🧲 🛸 💡 🙃 💧 🔧
+ZODIAC	Pisces	🐠 🪼 🌊 🫧 🎐 🔮 💭 🌌 🪷 🎶 🥺 🦢 🧜 🪄 🐡
+TAROT	The Magician	🎩 🔮 ✨ 🐇 🌹 🧪 📜 💎 🔧 🧰 🎯 🌀 💡 😏 🫵
+TAROT	The Lovers	🌹 🍷 🍎 🌳 🪞 👼 🌅 🤝 💍 🫶 🌿 🥂 🦢 🌸 🧭
+TAROT	The Devil	🐐 🌑 🩸 🎰 💰 🦇 👹 🪤 🥀 💀 🧨 🐍 🤡 🫦 🔓
+TAROT	The Hanged Man	🌳 🪢 🧘 🦉 🐢 ⏳ 🍂 🔄 🪞 🤔 🧐 🦇 🌙 🪷 🫥
+TAROT	The Star	🌟 🌠 🌌 💧 🪷 🌊 🔭 🌙 ✨ 🫧 💫 🦋 🌸 🧚 🪐
+TAROT	Wheel of Fortune	🌀 🔄 🌗 🌊 🪐 🦁 🐍 🦅 🐂 🧭 ⏳ 🍃 🎲 📿 🌅
+TAROT	King of Swords	🧠 📏 🔍 👑 🦅 📋 🧊 🎯 📌 🧐 😤 🪓 📐
+TAROT	Queen of Cups	☕ 🍵 🍪 🧣 🌊 🐚 🌷 🍲 🫶 🤗 🥣 🧁 🪴 🛁 🧺
+TAROT	Knight of Wands	🐎 🚀 🏁 💨 ⚡ 🌋 🧭 🏹 🎺 🌄 🏃 💥 🤠 🔔 🪂
+TAROT	Page of Pentacles	🌱 📖 📝 🧺 🌾 🪴 🔨 🧱 🍞 🥕 🔍 📚 🪵 🧮 🐢
+STEEL MAGNOLIAS	Maggie Greene (The Walking Dead)	🌽 🥧 🍳 🐄 🚜 🌻 🧺 🍑 🍞 🥘 🏡 🪓 🌅 🙏 🥕
+STEEL MAGNOLIAS	Bonnie MacFarlane (Red Dead Redemption)	🐴 🐂 🌵 🌄 🪢 🔫 🐄 🪓 🔨 🥩 ☕ 🐕 🦅 🌅 🪵
+STEEL MAGNOLIAS	Charlotte La Bouff (The Princess and the Frog)	🍬 🧁 🍰 👑 💸 💰 💎 👗 👠 💃 🎺 🐸 🌹 💐 🥂
+STEEL MAGNOLIAS	Blanche Devereaux (The Golden Girls)	💋 🍸 🥂 💅 👠 🪞 💃 😘 😏 🥰 🌹 💍 🍰 🌙 🍷
+STEEL MAGNOLIAS	Julia Sugarbaker (Designing Women)	🪑 🪞 ⌛ 📜 📖 🫖 🧵 📏 🎨 🪟 🧐 😌 🙄 😤 🌸
+STEEL MAGNOLIAS	Sadie Adler (Red Dead Redemption 2)	🔫 🪦 🌲 🌙 ⛺ 🔭 🪓 🥫 🍲 🔪 🧨 💀 🩸 🐺 🦅
+STEEL MAGNOLIAS	Cass (Fallout: New Vegas)	🍺 🍻 🍾 🦂 🐫 🎰 🎲 🪙 🔫 🚚 🧪 💥 🙄 😏 🥴
+STARCRAFT	Jim Raynor	🤠 🥃 🔫 🚀 🪖 🎸 🌵 🛸 🌄 🫡 😮 😤 🙄 🃏 ⭐
+STARCRAFT	Sarah Kerrigan (Queen of Blades)	👑 🐛 🪱 🦠 🐜 🧬 💀 🩸 🔥 🌋 😏 🙄 😒 🪽 🐍
+STARCRAFT	Sarah Kerrigan (Ghost)	🥷 🎯 📡 🧠 🔭 🌃 🫡 😏 🙄 🥃 🚀 💥 🔒 🌙 🪖
+STARCRAFT	Arcturus Mengsk👑 📰 📺 🦅 🎤 💼 🏰 🗽 😠 😏 🥂 🔒 🧐 🎩 💀
+STARCRAFT	Tychus Findlay	🚬 🤑 🪙 💵 🔫 🥃 🎰 🃏 😈 😏 🤝 🦾 💎 🍻 🍖
+STARCRAFT	Abathur (Zerg gene-crafter)	🦠 🧫 🧪 🔬 🐛 🪱 🦗 🐙 🥚 🫀 🦴 📈 🧮 🌱 🐜
+STARCRAFT	Rory Swann (Raynor's chief engineer)	🔧 🔩 🪛 🦾 🧰 🔥 🚜 🤖 ☕ 😤 🙄 💥 🔋 🧯 🪫
+STARCRAFT	Zeratul (dark templar mystic)	🌑 🔮 🔑 🌌 🧿 🌀 🦉 🫥 🌒 🪐 📿 🥷 💜 ✨ 🌙
+STARCRAFT	Alarak (Tal'darim warlord)	😤 😏 🙄 👑 🔱 🐍 💀 💢 🔪 🔥 🤌 😒 💥 🧐 🫵
+WARCRAFT	Thrall	🌋 🔥 🌊 🐗 🐺 🌍 🪨 🛖 🥁 🌿 🤝 🦅 😌 💪 🌄
+WARCRAFT	Jaina Proudmoore	⚓ 🌊 🧙 🔮 🚢 💧 🐋 🪄 ⛵ 🌀 📜 😤 😔 🦢 💎
+WARCRAFT	Sylvanas Windrunner	🏹 💀 🦇 🌑 👑 🪦 🩸 🔪 🌲 🖤 😒 🐦 🌒 🥶 🧟
+WARCRAFT	Arthas, the Lich King	🔪 👑 💀 🧊 🧟 🪦 🐴 🗻 🔗 🥶 🌑 🩸 🏰 🔥 😶
+WARCRAFT	Illidan Stormrage	🔥 💚 🔪 🦋 😈 🫣 🌑 🧿 🩸 😤 💢 😡 🌀 🔗 🙈
+WARCRAFT	Khadgar (old archmage)	🧙 📖 📜 🔮 🌀 🪄 ✨ ⌛ 🧐 😄 🤓 🦉 🧔 🪶 🧭
+WARCRAFT	Gazlowe (goblin trade boss)	🚀 🔧 💰 🪙 💥 🧨 💣 🤑 🤝 🚢 🧾 😏 🔩 🔋 🧲
+WARCRAFT	Orc Peon	🪓 🌲 💰 🪙 🍖 😩 😤 🙄 🥱 🔨 🧱 🛖 😴 🪨 💪
