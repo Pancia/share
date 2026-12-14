@@ -156,8 +156,9 @@ bookends. The mod reads the roster from the folder above it, or from
 `$ROLEPLAY_DIR` when that is set, so step 1 is optional too. Each bookend costs
 one short Sonnet call. The mod logs its lines and votes under
 `~/.local/state/roleplay/`. `mod-asks.jsonl` there also keeps each request it
-sent, which quotes parts of your prompts and replies (the newest 2,000). Votes take
-a lock with macOS `/usr/bin/lockf`, so on Linux the vote buttons fail. Its **Review** button opens a vote review tool from
+sent, which quotes parts of your prompts and replies (about the newest 2,000).
+Votes and that request log take a lock with macOS `/usr/bin/lockf`, so on Linux
+the vote buttons fail and no request is logged. Its **Review** button opens a vote review tool from
 the dotfiles this came from, which is not shared, so it shows an error here. Tests:
 `claude plugin test mod`.
 
