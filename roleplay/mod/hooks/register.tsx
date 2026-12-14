@@ -507,7 +507,7 @@ function whoFor(c: Char): Who {
 // found: exit 127 with a message, which every caller already treats as a
 // failed read.
 const FIND_DIR =
-  'P="$1"; shift; R="${ROLEPLAY_DIR:-}"; ' +
+  'P="$1"; shift; case "$P" in "~"*) P="$HOME${P#"~"}" ;; esac; R="${ROLEPLAY_DIR:-}"; ' +
   'for c in "$P/.." "$P/../../../roleplay"; do [ -n "$R" ] && break; [ -f "$c/roster.tsv" ] && R="$c"; done; ' +
   '[ -n "$R" ] || { echo "roleplay: no roster.tsv found; set ROLEPLAY_DIR" >&2; exit 127; }; '
 
@@ -526,7 +526,7 @@ function loadRoster($: EngineInterface): Promise<void> {
       const fresh = parseRoster(r.stdout)
       if (fresh.length) roster = fresh
       else rosterLoad = null
-      await dbg($, `roster ${roster.length} rows`)
+      await dbg($, `roster ${roster.length} rows; root ${$.plugin.root}; exit ${r.exitCode} ${r.stderr.trim()}`)
     } catch (err) {
       // A timeout or a failed start: also try again at the next need.
       rosterLoad = null
