@@ -100,7 +100,8 @@ directory and nothing here is modified, so updating later is a `git pull`.
 find its own roster, so it does not care where the link lives:
 
 ```bash
-git clone <this-repo> ~/roleplay          # or copy the directory anywhere
+git clone https://github.com/Pancia/recs ~/recs
+cp -R ~/recs/roleplay ~/roleplay          # or put this folder anywhere
 ln -s ~/roleplay/bin/roleplay-roll ~/.local/bin/roleplay-roll
 roleplay-roll --plain                     # should print a character
 ```

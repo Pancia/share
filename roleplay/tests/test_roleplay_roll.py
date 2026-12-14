@@ -205,13 +205,13 @@ def test_empty_roll_log_disables_logging_and_the_id(roster, tmp_path):
 
 def test_hook_logs_the_roll(roster, tmp_path):
     log = tmp_path / "state" / "rolls.tsv"
-    p = roster("BLOOD & STEEL | Kamina | 🐺 | apples\n")
+    p = roster("GURREN LAGANN | Kamina | 🐺 | apples\n")
     r = run("--votes", roster=p, log=log)
     vid = _vote_id(r)
     assert vid
     fields = log.read_text(encoding="utf-8").rstrip("\n").split("\t")
     assert re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d", fields[0])
-    assert fields[1:] == [vid, "Kamina", "BLOOD & STEEL"]
+    assert fields[1:] == [vid, "Kamina", "GURREN LAGANN"]
 
 
 def test_unwritable_roll_log_still_emits_the_roll(roster, tmp_path):
@@ -509,9 +509,9 @@ def test_list_marks_what_is_off(roster):
 
 
 def test_ampersand_in_a_universe_survives_the_hook(roster):
-    r = run(roster=roster("BLOOD & STEEL | Kamina | X | apples\n"))
+    r = run(roster=roster("GURREN LAGANN | Kamina | X | apples\n"))
     payload = json.loads(r.stdout)
-    assert "BLOOD & STEEL" in payload["hookSpecificOutput"]["additionalContext"]
+    assert "GURREN LAGANN" in payload["hookSpecificOutput"]["additionalContext"]
 
 
 # --------------------------------------------------------------------------
