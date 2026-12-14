@@ -100,8 +100,8 @@ directory and nothing here is modified, so updating later is a `git pull`.
 find its own roster, so it does not care where the link lives:
 
 ```bash
-git clone https://github.com/Pancia/recs ~/recs
-cp -R ~/recs/roleplay ~/roleplay          # or put this folder anywhere
+git clone https://github.com/Pancia/share ~/share
+cp -R ~/share/roleplay ~/roleplay         # or put this folder anywhere
 ln -s ~/roleplay/bin/roleplay-roll ~/.local/bin/roleplay-roll
 roleplay-roll --plain                     # should print a character
 ```
@@ -134,6 +134,31 @@ directory. It is a wrapper around `claude -p`, from the dotfiles this came from,
 that adds a deadline, error checks and `--safe-mode`. Your own `claude-p` only has
 to pass its arguments and stdin to `claude -p --safe-mode`.
 
+### Or: the mod, instead of steps 2 and 3
+
+The shared copy has a Claude Code mod in `mod/`. With it, your main model never
+sees the roll. The mod rolls a character when a typed prompt's turn starts, has
+Sonnet write the opener and, when the turn ends, the closer. It draws both around
+the turn on screen only, so nothing goes into the transcript or the context.
+`/roleplay random|universe|session` switches between a new character each prompt,
+one universe for the session, and one character for the session.
+
+Load it with `CLAUDE_CODE_PLUGIN_DIRS` in the `env` block of
+`~/.claude/settings.json` (separate several folders with `:`), then start a new
+session:
+
+```json
+{ "env": { "CLAUDE_CODE_PLUGIN_DIRS": "~/roleplay/mod" } }
+```
+
+Skip steps 2 and 3, or remove them if you did them: with both, you get two sets of
+bookends. The mod reads the roster from the folder above it, or from
+`$ROLEPLAY_DIR` when that is set, so step 1 is optional too. Each bookend costs
+one short Sonnet call. The mod logs its lines and votes under
+`~/.local/state/roleplay/`. Its **Review** button opens a vote review tool from
+the dotfiles this came from, which is not shared, so it shows an error here. Tests:
+`claude plugin test mod`.
+
 ## Layout
 
 | Path | What |
@@ -144,6 +169,7 @@ to pass its arguments and stdin to `claude -p --safe-mode`.
 | `examples.md` | 338 worked bookends, 4–5 per character. A style reference for you. The hook never reads it; `roleplay-say` reads one character's entries |
 | `docs/claude-roleplay.md` | the design: why two-stage rolls, why the roster is external, the failure modes |
 | `snippets/` | the two things you paste into your own Claude config |
+| `mod/` | the Claude Code mod that has Sonnet write the bookends (shared copy only; in the dotfiles it is `ai/mods/roleplay-bookends`) |
 | `tests/` | 126 pytest tests driving the scripts as subprocesses. `pytest tests/` |
 
 ## Usage
