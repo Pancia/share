@@ -1,0 +1,320 @@
+#!/usr/bin/env ruby
+# spellbook: named shell commands for each folder, kept in one Ruby file per
+# folder ("spellbook.rb"), outside the folder itself. See spellbook/README.md.
+#
+# Settings come from ~/.config/spellbook/config ($XDG_CONFIG_HOME is honored;
+# $SPELLBOOK_CONFIG names another file). Lines are `key = value`; `#` starts a
+# comment line. Keys:
+#   book_dir       where spellbooks live, keyed by the folder's absolute path
+#                  (default ~/.config/spellbook/books)
+#   private_dir    optional second tree, searched after book_dir
+#   private_under  optional: a new spellbook for a folder under this path goes
+#                  to private_dir instead of book_dir
+# private_dir and private_under come together or not at all.
+
+require_relative "../lib/ruby/cli"
+require "fileutils"
+require "shellwords"
+
+$pwd = %x[pwd].strip
+
+def which(cmd)
+  ENV.fetch("PATH", "").split(File::PATH_SEPARATOR).map { |d| File.join(d, cmd) }
+     .find { |f| File.file?(f) && File.executable?(f) }
+end
+
+config_home = ENV["XDG_CONFIG_HOME"].to_s.empty? ? File.join(Dir.home, ".config") : ENV["XDG_CONFIG_HOME"]
+$config_file = ENV["SPELLBOOK_CONFIG"].to_s.empty? ? File.join(config_home, "spellbook", "config") : ENV["SPELLBOOK_CONFIG"]
+$config = {}
+if File.file?($config_file)
+  File.readlines($config_file).each_with_index do |line, i|
+    line = line.strip
+    next if line.empty? || line.start_with?("#")
+    key, value = line.split("=", 2).map(&:strip)
+    unless value && !value.empty? && %w[book_dir private_dir private_under].include?(key)
+      STDERR.puts "spellbook: #{$config_file}:#{i + 1}: expected `book_dir`, `private_dir` or `private_under` = a path"
+      exit 2
+    end
+    $config[key] = File.expand_path(value)
+  end
+end
+$book_dir = $config["book_dir"] || File.join(config_home, "spellbook", "books")
+$private_dir = $config["private_dir"]
+$private_under = $config["private_under"]
+if $private_dir.nil? != $private_under.nil?
+  STDERR.puts "spellbook: #{$config_file}: set both private_dir and private_under, or neither"
+  exit 2
+end
+$roots = [$book_dir, $private_dir].compact
+
+# Logical path first (what `cd` shows, through symlinks), then physical. The
+# svc tools look a project's svc.conf up in the same order.
+# File.realpath also canonicalises case (APFS is case-insensitive: ~/Projects/Work
+# is ~/projects/work). A deleted cwd has no realpath - fall back to the logical one.
+$real_pwd = (File.realpath(Dir.pwd) rescue $pwd)
+$pwd_keys = [$pwd, $real_pwd].uniq
+
+# Does a new spellbook for this folder belong in private_dir? Decided on the
+# canonical physical path, so reaching the folder through a symlink or with
+# different case cannot route it into book_dir.
+def private_folder?
+  return false unless $private_under
+  under = (File.realpath($private_under) rescue $private_under).chomp("/")
+  $real_pwd == under || $real_pwd.start_with?("#{under}/")   # "/" becomes "", so it holds every folder
+end
+
+# First existing match, else where a new one should be created (private ones
+# keyed by the canonical path, which the lookup above also tries).
+$spellbook_file = $roots.product($pwd_keys).map { |r, k| "#{r}#{k}/spellbook.rb" }.find { |f| File.file?(f) } ||
+                  (private_folder? ? "#{$private_dir}#{$real_pwd}/spellbook.rb" : "#{$book_dir}#{$pwd}/spellbook.rb")
+
+TEMPLATE = <<~'RUBY'
+  module SpellBook
+    def example(opts)
+      opts.banner = "Usage: example"
+      opts.info = "FIXME"
+      lambda { |*args|
+        EXE.bash %{
+          echo "FIXME"
+        }
+      }
+    end
+  end
+
+  trap "SIGINT" do
+    exit 130
+  end
+RUBY
+
+# book_dir/template.rb, when it exists, replaces the built-in template.
+def template_text
+  custom = File.join($book_dir, "template.rb")
+  File.file?(custom) ? File.read(custom) : TEMPLATE
+end
+
+def scaffold(content, func_name)
+  func_template = "\n" \
+    "  def #{func_name}(opts)\n" \
+    "    opts.banner = \"Usage: #{func_name} FIXME\"\n" \
+    "    opts.info = \"FIXME\"\n" \
+    "    lambda { |*args|\n" \
+    "      EXE.bash %{\n" \
+    "        echo \"FIXME\"\n" \
+    "      }\n" \
+    "    }\n" \
+    "  end"
+  content.sub(/^(module SpellBook\b.*?)(^end\b)/m) { "#{$1}#{func_template}\n#{$2}" }
+end
+
+# A private spellbook needs private_dir itself, not just a folder at its path:
+# a `mkdir -p` into a missing vault or mount would hide that it is missing.
+def ensure_target_writable!
+  if $private_dir && $spellbook_file.start_with?("#{$private_dir}/") && !File.directory?($private_dir)
+    STDERR.puts "spellbook: private_dir #{$private_dir} does not exist - create or restore it first."
+    exit 1
+  end
+end
+
+def create_spellbook!
+  ensure_target_writable!
+  FileUtils.mkdir_p(File.dirname($spellbook_file))
+  File.write($spellbook_file, template_text)
+end
+
+# Print code with bat when it is on PATH, else as plain text.
+def show_code(text, lang)
+  if which("bat")
+    IO.popen(["bat", "-l", lang, "-P", "--style=grid"], "w") { |io| io.puts text }
+  else
+    puts text
+  end
+end
+
+module EXE
+  def self.preview(command, lang)
+    pretty_command = command.lstrip.split(/\s\s+/).join(" \\\n")
+    if which("bat")
+      # Through a pipe, not a file: a command can hold a token, and a file in
+      # /tmp would keep it where others can read it.
+      cmd_name = command.strip.split(/\s/).first.to_s.split('/').last.to_s.gsub(/[^a-zA-Z0-9_-]/, '_')[0..20]
+      title = "#{cmd_name} @ #{File.basename(Dir.pwd)} @ #{Time.now.strftime("%Y-%m-%d %H:%M:%S")}"
+      IO.popen(["bat", "-P", "--style=header,grid", "-l", lang, "--file-name", title], "w") { |io| io.puts pretty_command }
+    else
+      puts pretty_command
+      puts
+    end
+    # Ruby buffers stdout when it is not a terminal; without this the command's
+    # own output would come out before its printout.
+    $stdout.flush
+  end
+
+  def self.bash(command, opts={silent: false})
+    preview(command, "bash") unless opts[:silent]
+    Kernel.system("printf '\e]1;#{command.strip.split(/\s\s+/).join(" ")}\a'")
+    saved_stty = `stty -g 2>/dev/null`.strip rescue nil
+    begin
+      Kernel.system(command)
+      exitstatus = $?.exitstatus
+    ensure
+      system("stty #{saved_stty} 2>/dev/null") if saved_stty && !saved_stty.empty?
+    end
+    exit exitstatus if exitstatus
+  end
+
+  def self.fish(command, opts={silent: false})
+    preview(command, "fish") unless opts[:silent]
+    Kernel.system("fish", "-c", command)
+    exitstatus = $?.exitstatus
+    exit exitstatus if exitstatus
+  end
+end
+
+module SpellBook end
+class SpellBooks extend SpellBook
+  def self.list(opts)
+    opts.info = "List available commands at the current working directory."
+    lambda {
+      commands = SpellBooks.methods - $old_methods
+      if not commands.empty?
+        puts commands.map(&:to_s).join(" ")
+      else
+        exit 1
+      end
+    }
+  end
+  def self.edit(opts)
+    opts.banner = "Usage: spellbook edit [function_name]"
+    opts.info = "Edit spellbook.rb file. If function_name given and doesn't exist, creates it from template."
+    lambda { |*args|
+      func_name = args.first
+      create_spellbook! unless File.file? $spellbook_file
+      if func_name
+        content = File.read($spellbook_file)
+        unless content.match?(/def\s+#{Regexp.escape(func_name)}\s*\(/)
+          File.write($spellbook_file, scaffold(content, func_name))
+        end
+        system("#{ENV.fetch("EDITOR", "vi")} '+/def #{func_name}' '+normal zt' #{$spellbook_file.shellescape}")
+      else
+        system("#{ENV.fetch("EDITOR", "vi")} #{$spellbook_file.shellescape}")
+      end
+    }
+  end
+  def self.trash(opts)
+    opts.info = "Move spellbook.rb file to trash."
+    lambda {
+      next unless File.exist? $spellbook_file
+      unless which("trash")
+        STDERR.puts "spellbook: no `trash` command on PATH; delete #{$spellbook_file} yourself."
+        exit 1
+      end
+      system("trash", $spellbook_file) or exit 1
+    }
+  end
+  def self.show(opts)
+    opts.banner = "Usage: spellbook show [function_name]"
+    opts.info = "Show all commands or a specific function's source code."
+    lambda { |*args|
+      func_name = args.first
+
+      unless File.file? $spellbook_file
+        STDERR.puts "No spellbook.rb file at #{$spellbook_file}"
+        exit 1
+      end
+
+      content = File.read($spellbook_file)
+
+      if func_name
+        if match = content.match(/^(\s*def\s+#{Regexp.escape(func_name)}\s*\(.*?^\s*end)/m)
+          show_code(match[1], "ruby")
+        else
+          STDERR.puts "Function '#{func_name}' not found"
+          exit 1
+        end
+      else
+        show_code(content, "ruby")
+      end
+    }
+  end
+  def self.path(opts)
+    opts.info = "Print the spellbook.rb file path for the current directory."
+    lambda {
+      puts $spellbook_file
+    }
+  end
+  def self.describe(opts)
+    opts.info = "List commands with descriptions (plain text, no formatting)."
+    lambda {
+      commands = SpellBooks.methods - $old_methods
+      if commands.empty?
+        STDERR.puts "No commands defined for #{$pwd}"
+        exit 1
+      end
+      dir_name = File.basename($pwd)
+      puts "spellbook: #{dir_name} (#{commands.length} commands)"
+      puts ""
+      commands.sort.each do |cmd|
+        o = OptionParser.new
+        SpellBooks.send(cmd, o)
+        puts "  #{cmd}: #{o.info}"
+      end
+    }
+  end
+  def self.init(opts)
+    opts.banner = "Usage: spellbook init [function_name]"
+    opts.info = "Create spellbook.rb from template (no editor). Optionally scaffold a function."
+    lambda { |*args|
+      if File.file? $spellbook_file
+        STDERR.puts "Already exists: #{$spellbook_file}"
+        puts $spellbook_file
+        next
+      end
+      create_spellbook!
+      func_name = args.first
+      File.write($spellbook_file, scaffold(File.read($spellbook_file), func_name)) if func_name
+      puts $spellbook_file
+    }
+  end
+end
+
+$old_methods = SpellBooks.methods
+begin require $spellbook_file if File.file? $spellbook_file; rescue Exception => e; p e end
+
+# A missing spellbook.rb otherwise falls through to CLI.parse!'s generic usage
+# banner, which says nothing about *why* the command is unknown. The exit
+# status is non-zero either way; this just names the cause and the fix.
+if ARGV[0] && !ARGV[0].start_with?("-") && !SpellBooks.respond_to?(ARGV[0]) && !File.file?($spellbook_file)
+  STDERR.puts "spellbook: no spellbook.rb for #{$pwd}"
+  STDERR.puts "      expected at #{$spellbook_file}"
+  STDERR.puts "      run `spellbook init` to create one."
+  exit 1
+end
+
+# Name the process "spellbook:<command> [<folder>]" in Activity Monitor and ps,
+# when proc-label (a Python script) is on PATH. It is cosmetic: without it, or
+# without Python, the command runs as is.
+dir_name = File.basename(Dir.pwd)
+cmd_name = ARGV.first || "spellbook"
+if !ENV['SPELLBOOK_LABELED'] && which("proc-label") && which("python3")
+  ENV['SPELLBOOK_LABELED'] = '1'
+  begin
+    exec("proc-label", "spellbook:#{cmd_name} [#{dir_name}]", "ruby", $0, *ARGV)
+  rescue SystemCallError
+    # proc-label could not start (no interpreter for its first line): go on unlabeled.
+  end
+end
+
+CLI.parse!(SpellBooks) { |opts|
+  opts.on("-z", "--zsh-completions", "print zsh completion") do
+    cmds = (SpellBooks.methods - Object.methods).map(&:to_s).join " "
+    puts ["_arguments", "-s", "-S",
+          "-h[Print this help document]",
+          "--help[Print this help document]",
+          "-v[Print more, for debugging]",
+          "--verbose[Print more, for debugging]",
+          "-n[Dry Run / Simulation, prints commands instead of executing.]",
+          "--dry-run[Dry Run / Simulation, prints commands instead of executing.]",
+          "1:cmd:(#{cmds})", "*:::arg:{_normal}"
+    ].join "&"
+    $options[:helped] = true
+  end
+}
