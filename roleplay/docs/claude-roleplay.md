@@ -106,7 +106,7 @@ Staying wired into dotfiles costs four symlinks, chosen over the alternatives:
 |---|---|
 | `bin/roleplay-roll` → `../roleplay/bin/roleplay-roll` | PATH and the hook registration, both untouched |
 | `bin/roleplay-say` → `../roleplay/bin/roleplay-say` | PATH for the terminal command |
-| `tests/roleplay` → `../roleplay/tests` | `cmds test roleplay` — `run_component()` does `TESTS_DIR / component`, so an unlinked tree would never run |
+| `tests/roleplay` → `../roleplay/tests` | `spellbook test roleplay` — `run_component()` does `TESTS_DIR / component`, so an unlinked tree would never run |
 | `docs/claude-roleplay.md` → `../roleplay/docs/claude-roleplay.md` | every existing link to this document |
 
 The `bin/` symlink is why the script walks its own symlink chain before
@@ -368,7 +368,7 @@ vote id.
 **The receiver lives outside `roleplay/`,** so the flag is off by default and this directory
 stays usable on its own. Here the mod passes it (`ownRoll` in its `register.tsx`), not the
 settings `env` block: that block also reaches every Bash call Claude makes, so a run by hand
-would write the real log. A run without the flag logs nothing. Seed tests: `cmds test lua`.
+would write the real log. A run without the flag logs nothing. Seed tests: `spellbook test lua`.
 
 ### When changes take effect
 
@@ -431,7 +431,7 @@ exactly the seven characters that then declared one, and — the check that matt
 
 ## Tests
 
-`cmds test roleplay` — 81 tests under the `roleplay` component, registered in
+`spellbook test roleplay` — 81 tests under the `roleplay` component, registered in
 `COMPONENTS` (`lib/python/run_tests.py`). They drive the scripts as subprocesses.
 The tests themselves live in `roleplay/tests/`, reached through the
 `tests/roleplay` symlink; they derive their root from `__file__` with `.resolve()`
