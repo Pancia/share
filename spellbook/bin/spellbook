@@ -138,7 +138,11 @@ module EXE
       # /tmp would keep it where others can read it.
       cmd_name = command.strip.split(/\s/).first.to_s.split('/').last.to_s.gsub(/[^a-zA-Z0-9_-]/, '_')[0..20]
       title = "#{cmd_name} @ #{File.basename(Dir.pwd)} @ #{Time.now.strftime("%Y-%m-%d %H:%M:%S")}"
-      IO.popen(["bat", "-P", "--style=header,grid", "-l", lang, "--file-name", title], "w") { |io| io.puts pretty_command }
+      begin
+        IO.popen(["bat", "-P", "--style=header,grid", "-l", lang, "--file-name", title], "w") { |io| io.puts pretty_command }
+      rescue Errno::EPIPE
+        # bat stopped reading early; the printout is cosmetic, the command still runs.
+      end
     else
       puts pretty_command
       puts
@@ -148,9 +152,25 @@ module EXE
     $stdout.flush
   end
 
+  # -n / --dry-run: print the command and run nothing.
+  def self.dry_run?(command, lang)
+    return false unless $options[:dry_run]
+    preview(command, lang)
+    true
+  end
+
+  # The terminal tab title. Written by Ruby itself: passed through a shell, a
+  # quote in the command would end the title and run the rest.
+  def self.set_title(command)
+    return unless $stdout.tty?
+    $stdout.print "\e]1;#{command.strip.split(/\s\s+/).join(" ").gsub(/[[:cntrl:]]/, " ")}\a"
+    $stdout.flush
+  end
+
   def self.bash(command, opts={silent: false})
+    return if dry_run?(command, "bash")
     preview(command, "bash") unless opts[:silent]
-    Kernel.system("printf '\e]1;#{command.strip.split(/\s\s+/).join(" ")}\a'")
+    set_title(command)
     saved_stty = `stty -g 2>/dev/null`.strip rescue nil
     begin
       Kernel.system(command)
@@ -162,6 +182,7 @@ module EXE
   end
 
   def self.fish(command, opts={silent: false})
+    return if dry_run?(command, "fish")
     preview(command, "fish") unless opts[:silent]
     Kernel.system("fish", "-c", command)
     exitstatus = $?.exitstatus
@@ -292,9 +313,19 @@ end
 # Name the process "spellbook:<command> [<folder>]" in Activity Monitor and ps,
 # when proc-label (a Python script) is on PATH. It is cosmetic: without it, or
 # without Python, the command runs as is.
+#
+# macOS without the developer tools has a /usr/bin/python3 that only opens an
+# offer to install them; once Ruby has turned into proc-label it is too late to
+# go back, so that python3 counts as none.
+def usable_python3?
+  py = which("python3") or return false
+  return true unless py == "/usr/bin/python3" && RUBY_PLATFORM.include?("darwin")
+  system("/usr/bin/xcode-select", "-p", out: File::NULL, err: File::NULL) == true
+end
+
 dir_name = File.basename(Dir.pwd)
 cmd_name = ARGV.first || "spellbook"
-if !ENV['SPELLBOOK_LABELED'] && which("proc-label") && which("python3")
+if !ENV['SPELLBOOK_LABELED'] && which("proc-label") && usable_python3?
   ENV['SPELLBOOK_LABELED'] = '1'
   begin
     exec("proc-label", "spellbook:#{cmd_name} [#{dir_name}]", "ruby", $0, *ARGV)

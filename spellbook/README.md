@@ -68,6 +68,7 @@ end
 | Command | What it does |
 |---|---|
 | `spellbook <name> [args]` | runs that command of this folder |
+| `spellbook -n <name> [args]` | prints what that command would run, and runs nothing |
 | `spellbook list` | the command names, on one line |
 | `spellbook describe` | each command with its one-line description |
 | `spellbook path` | the file for this folder (or where a new one would go) |
@@ -116,9 +117,9 @@ your PATH.
 - **proc-label** (in `bin/`, with the Python module `setproctitle`): the
   process is named `spellbook:<command> [<folder>]` in Activity Monitor and
   `ps`. Without the module, proc-label prints a note and runs the command
-  anyway. Without proc-label or Python 3, the process is plain `ruby`. If
-  `python3` only offers to install the developer tools on your Mac, delete
-  `bin/proc-label`.
+  anyway. Without proc-label or Python 3, the process is plain `ruby`. A Mac
+  whose `python3` only offers to install the developer tools counts as having
+  no Python.
 - **trash**: `spellbook trash` needs a `trash` command. macOS 15 and later
   ship one. Without it, spellbook says so and deletes nothing.
 - **fish**: only for commands written with `EXE.fish`.
