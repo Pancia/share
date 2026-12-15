@@ -68,7 +68,7 @@ end
 | Command | What it does |
 |---|---|
 | `spellbook <name> [args]` | runs that command of this folder |
-| `spellbook -n <name> [args]` | prints what that command would run, and runs nothing |
+| `spellbook -n <name> [args]` | prints what that command would run, and runs nothing (Ruby code outside `EXE.bash` and `EXE.fish` still runs) |
 | `spellbook list` | the command names, on one line |
 | `spellbook describe` | each command with its one-line description |
 | `spellbook path` | the file for this folder (or where a new one would go) |

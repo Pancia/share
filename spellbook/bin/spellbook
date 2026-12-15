@@ -155,7 +155,11 @@ module EXE
   # -n / --dry-run: print the command and run nothing.
   def self.dry_run?(command, lang)
     return false unless $options[:dry_run]
-    preview(command, lang)
+    # Plain text, not bat, and exactly as it would run (only the indent taken
+    # off): a dry run must always show the real command.
+    lines = command.lines.map(&:chomp).drop_while { |l| l.strip.empty? }.reverse.drop_while { |l| l.strip.empty? }.reverse
+    indent = lines.reject { |l| l.strip.empty? }.map { |l| l[/\A */].size }.min || 0
+    puts lines.map { |l| l[indent..] || "" }
     true
   end
 
@@ -208,6 +212,10 @@ class SpellBooks extend SpellBook
     opts.info = "Edit spellbook.rb file. If function_name given and doesn't exist, creates it from template."
     lambda { |*args|
       func_name = args.first
+      if $options[:dry_run]
+        puts "would open #{$spellbook_file} in #{ENV.fetch("EDITOR", "vi")}"
+        next
+      end
       create_spellbook! unless File.file? $spellbook_file
       if func_name
         content = File.read($spellbook_file)
@@ -224,6 +232,10 @@ class SpellBooks extend SpellBook
     opts.info = "Move spellbook.rb file to trash."
     lambda {
       next unless File.exist? $spellbook_file
+      if $options[:dry_run]
+        puts "would move #{$spellbook_file} to the Trash"
+        next
+      end
       unless which("trash")
         STDERR.puts "spellbook: no `trash` command on PATH; delete #{$spellbook_file} yourself."
         exit 1
@@ -289,6 +301,11 @@ class SpellBooks extend SpellBook
         puts $spellbook_file
         next
       end
+      if $options[:dry_run]
+        ensure_target_writable!
+        puts "would create #{$spellbook_file}"
+        next
+      end
       create_spellbook!
       func_name = args.first
       File.write($spellbook_file, scaffold(File.read($spellbook_file), func_name)) if func_name
@@ -319,7 +336,8 @@ end
 # go back, so that python3 counts as none.
 def usable_python3?
   py = which("python3") or return false
-  return true unless py == "/usr/bin/python3" && RUBY_PLATFORM.include?("darwin")
+  real = (File.realpath(py) rescue py)   # "/usr/bin/../bin/python3" is the stub too
+  return true unless real == "/usr/bin/python3" && RUBY_PLATFORM.include?("darwin")
   system("/usr/bin/xcode-select", "-p", out: File::NULL, err: File::NULL) == true
 end
 
