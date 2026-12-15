@@ -82,7 +82,8 @@ class CLI
 
     @global_opts.order!
     if not $options[:helped]
-      if ARGV[0] and cmds.respond_to? ARGV[0]
+      # cmd_to_opts, not respond_to?: a "_" helper is a method but no command.
+      if ARGV[0] and cmd_to_opts.key? ARGV[0]
         command = ARGV.shift
         cmd_to_opts[command][:opts].order! ARGV
         cmd_to_opts[command][:action].call(*ARGV)

@@ -92,6 +92,14 @@ def template_text
   File.file?(custom) ? File.read(custom) : TEMPLATE
 end
 
+# A command is a Ruby method, so its name must be one; a name starting with
+# "_" is a helper and is not offered as a command.
+def check_command_name!(name)
+  return if name.nil? || name.match?(/\A[A-Za-z][A-Za-z0-9_]*\z/)
+  STDERR.puts "spellbook: #{name.inspect} cannot be a command name: use letters, digits and _ (start with a letter)"
+  exit 2
+end
+
 def scaffold(content, func_name)
   func_template = "\n" \
     "  def #{func_name}(opts)\n" \
@@ -118,7 +126,27 @@ end
 def create_spellbook!
   ensure_target_writable!
   FileUtils.mkdir_p(File.dirname($spellbook_file))
-  File.write($spellbook_file, template_text)
+  # EXCL: a file another run made a moment ago is kept, not replaced.
+  File.open($spellbook_file, File::WRONLY | File::CREAT | File::EXCL) { |f| f.write(template_text) }
+rescue Errno::EEXIST
+end
+
+# Add a scaffolded command under an exclusive lock, so two runs at once cannot
+# each read the old file and the second write drop the first one's command.
+def add_command!(func_name)
+  File.open($spellbook_file, File::RDWR) do |f|
+    f.flock(File::LOCK_EX)
+    content = f.read
+    next if content.match?(/def\s+#{Regexp.escape(func_name)}\s*\(/)
+    f.rewind
+    f.write(scaffold(content, func_name))
+    f.truncate(f.pos)
+  end
+end
+
+# The commands of the loaded spellbook, without "_" helpers.
+def book_commands
+  (SpellBooks.methods - $old_methods).reject { |m| m.to_s.start_with?("_") }
 end
 
 # Print code with bat when it is on PATH, else as plain text.
@@ -155,12 +183,18 @@ module EXE
   # -n / --dry-run: print the command and run nothing.
   def self.dry_run?(command, lang)
     return false unless $options[:dry_run]
-    # Plain text, not bat, and exactly as it would run (only the indent taken
-    # off): a dry run must always show the real command.
+    # Plain text, not bat, and exactly as it would run, indent included (taking
+    # it off could change text inside a quoted string): a dry run must always
+    # show the real command. Only blank first and last lines are left out.
     lines = command.lines.map(&:chomp).drop_while { |l| l.strip.empty? }.reverse.drop_while { |l| l.strip.empty? }.reverse
-    indent = lines.reject { |l| l.strip.empty? }.map { |l| l[/\A */].size }.min || 0
-    puts lines.map { |l| l[indent..] || "" }
+    puts lines
     true
+  end
+
+  # Exit with the command's status; a command killed by signal N exits 128+N,
+  # as a shell reports it, never 0.
+  def self.exit_like(status)
+    exit(status.exitstatus || 128 + status.termsig.to_i)
   end
 
   # The terminal tab title. Written by Ruby itself: passed through a shell, a
@@ -177,20 +211,21 @@ module EXE
     set_title(command)
     saved_stty = `stty -g 2>/dev/null`.strip rescue nil
     begin
-      Kernel.system(command)
-      exitstatus = $?.exitstatus
+      # bash itself, not /bin/sh: on many Linux systems that is a smaller shell
+      # that rejects bash syntax.
+      Kernel.system("bash", "-c", command)
+      status = $?
     ensure
       system("stty #{saved_stty} 2>/dev/null") if saved_stty && !saved_stty.empty?
     end
-    exit exitstatus if exitstatus
+    exit_like(status)
   end
 
   def self.fish(command, opts={silent: false})
     return if dry_run?(command, "fish")
     preview(command, "fish") unless opts[:silent]
     Kernel.system("fish", "-c", command)
-    exitstatus = $?.exitstatus
-    exit exitstatus if exitstatus
+    exit_like($?)
   end
 end
 
@@ -199,7 +234,7 @@ class SpellBooks extend SpellBook
   def self.list(opts)
     opts.info = "List available commands at the current working directory."
     lambda {
-      commands = SpellBooks.methods - $old_methods
+      commands = book_commands
       if not commands.empty?
         puts commands.map(&:to_s).join(" ")
       else
@@ -212,16 +247,14 @@ class SpellBooks extend SpellBook
     opts.info = "Edit spellbook.rb file. If function_name given and doesn't exist, creates it from template."
     lambda { |*args|
       func_name = args.first
+      check_command_name!(func_name)
       if $options[:dry_run]
         puts "would open #{$spellbook_file} in #{ENV.fetch("EDITOR", "vi")}"
         next
       end
       create_spellbook! unless File.file? $spellbook_file
       if func_name
-        content = File.read($spellbook_file)
-        unless content.match?(/def\s+#{Regexp.escape(func_name)}\s*\(/)
-          File.write($spellbook_file, scaffold(content, func_name))
-        end
+        add_command!(func_name)
         system("#{ENV.fetch("EDITOR", "vi")} '+/def #{func_name}' '+normal zt' #{$spellbook_file.shellescape}")
       else
         system("#{ENV.fetch("EDITOR", "vi")} #{$spellbook_file.shellescape}")
@@ -257,8 +290,9 @@ class SpellBooks extend SpellBook
       content = File.read($spellbook_file)
 
       if func_name
-        if match = content.match(/^(\s*def\s+#{Regexp.escape(func_name)}\s*\(.*?^\s*end)/m)
-          show_code(match[1], "ruby")
+        # Up to the `end` at the def's own indent, so a nested `end` does not cut it short.
+        if match = content.match(/^([ \t]*)def\s+#{Regexp.escape(func_name)}\b.*?^\1end\b/m)
+          show_code(match[0], "ruby")
         else
           STDERR.puts "Function '#{func_name}' not found"
           exit 1
@@ -277,7 +311,7 @@ class SpellBooks extend SpellBook
   def self.describe(opts)
     opts.info = "List commands with descriptions (plain text, no formatting)."
     lambda {
-      commands = SpellBooks.methods - $old_methods
+      commands = book_commands
       if commands.empty?
         STDERR.puts "No commands defined for #{$pwd}"
         exit 1
@@ -306,25 +340,13 @@ class SpellBooks extend SpellBook
         puts "would create #{$spellbook_file}"
         next
       end
-      create_spellbook!
       func_name = args.first
-      File.write($spellbook_file, scaffold(File.read($spellbook_file), func_name)) if func_name
+      check_command_name!(func_name)
+      create_spellbook!
+      add_command!(func_name) if func_name
       puts $spellbook_file
     }
   end
-end
-
-$old_methods = SpellBooks.methods
-begin require $spellbook_file if File.file? $spellbook_file; rescue Exception => e; p e end
-
-# A missing spellbook.rb otherwise falls through to CLI.parse!'s generic usage
-# banner, which says nothing about *why* the command is unknown. The exit
-# status is non-zero either way; this just names the cause and the fix.
-if ARGV[0] && !ARGV[0].start_with?("-") && !SpellBooks.respond_to?(ARGV[0]) && !File.file?($spellbook_file)
-  STDERR.puts "spellbook: no spellbook.rb for #{$pwd}"
-  STDERR.puts "      expected at #{$spellbook_file}"
-  STDERR.puts "      run `spellbook init` to create one."
-  exit 1
 end
 
 # Name the process "spellbook:<command> [<folder>]" in Activity Monitor and ps,
@@ -352,9 +374,30 @@ if !ENV['SPELLBOOK_LABELED'] && which("proc-label") && usable_python3?
   end
 end
 
+# Load the spellbook only now, after any re-run through proc-label, so its
+# top-level Ruby runs once. An error in it goes to stderr: stdout carries the
+# answer of `spellbook path` and `list`, which the fish completion reads.
+$old_methods = SpellBooks.methods
+begin
+  require $spellbook_file if File.file? $spellbook_file
+rescue Exception => e
+  raise if e.is_a?(SystemExit) || e.is_a?(Interrupt)
+  STDERR.puts "spellbook: #{$spellbook_file}: #{e.class}: #{e.message}"
+end
+
+# A missing spellbook.rb otherwise falls through to CLI.parse!'s generic usage
+# banner, which says nothing about *why* the command is unknown. The exit
+# status is non-zero either way; this just names the cause and the fix.
+if ARGV[0] && !ARGV[0].start_with?("-") && !SpellBooks.respond_to?(ARGV[0]) && !File.file?($spellbook_file)
+  STDERR.puts "spellbook: no spellbook.rb for #{$pwd}"
+  STDERR.puts "      expected at #{$spellbook_file}"
+  STDERR.puts "      run `spellbook init` to create one."
+  exit 1
+end
+
 CLI.parse!(SpellBooks) { |opts|
   opts.on("-z", "--zsh-completions", "print zsh completion") do
-    cmds = (SpellBooks.methods - Object.methods).map(&:to_s).join " "
+    cmds = (SpellBooks.methods - Object.methods).reject { |m| m.to_s.start_with?("_") }.map(&:to_s).join " "
     puts ["_arguments", "-s", "-S",
           "-h[Print this help document]",
           "--help[Print this help document]",

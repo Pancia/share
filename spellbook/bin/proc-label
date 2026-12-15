@@ -4,8 +4,8 @@
 Usage: proc-label NAME command [args...]
 
 Examples:
-    proc-label asmr-board uv run python main.py
-    proc-label "claude [dotfiles]" claude --resume
+    proc-label my-app uv run python main.py
+    proc-label "claude [my-project]" claude --resume
 """
 import os
 import shutil
