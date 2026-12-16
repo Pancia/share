@@ -46,7 +46,7 @@ module SpellBook
     opts.banner = "Usage: command_name [args]"
     opts.info = "One-line description of what this does"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         actual shell command here #{args.shelljoin}
       }
     }
@@ -61,23 +61,55 @@ end
 A new file starts from a built-in template, or from `<book_dir>/template.rb`
 when that file exists.
 
+## A spellbook is a thin layer
+
+A spellbook is a set of shortcuts for the operator, with help.
+Each spell calls a script or tool that already exists. Logic goes in a script,
+not in spellbook.rb:
+
+- in the project's repo when the project needs it (for example `dev/` or `scripts/`);
+- in a script file next to spellbook.rb, in the same folder, when it is private
+  or the repo is not the operator's (a client repo).
+
+spellbook.rb holds only the operator's own choices: paths, flags, which app
+opens a result, and the order of calls. A few lines of Ruby to check or
+reshape arguments are fine. A loop, a file write, a network call or a prompt
+is a script.
+
+spellbook has no dry run of its own: only the script knows what it would do.
+A risky script gets its own dry-run or check flag, and the operator passes it
+after the spell name (`spellbook deploy --dry-run`). To see what a spell runs,
+use `spellbook show NAME`.
+
 ## Conventions
 
 - Every function goes inside `module SpellBook` / `end`
 - `opts.banner` = usage string, `opts.info` = one-line description — both required
 - Body returns a `lambda` that receives `*args` (remaining CLI arguments)
-- Use `EXE.bash %{ ... }` for bash commands, `EXE.fish %{ ... }` for fish commands
-- `EXE.bash`/`EXE.fish` print the command (highlighted when `bat` is installed) before running it
-- Pass `{silent: true}` to suppress the preview: `EXE.bash %{ ... }, {silent: true}`
+- Use `Cast.incant :bash, %{ ... }` for bash commands, `Cast.incant :fish, %{ ... }` for fish commands.
+  Always name the shell: there is no default. Keep the comma and no parentheses:
+  `Cast.incant(:bash) %{ ... }` is a Ruby syntax error.
+- `Cast.incant` prints the command (highlighted when `bat` is installed) before running it
+- `EXE.bash`, `EXE.fish`, `Cast.bash` and `Cast.fish` are gone (December 2026); a
+  spellbook that still uses one fails with `uninitialized constant EXE` or
+  `undefined method`. Rewrite it as `Cast.incant :bash, %{ … }`
+- Pass `{silent: true}` to suppress the preview: `Cast.incant :bash, %{ ... }, {silent: true}`
+- `Cast.invoke "prog", "arg", *args, chdir: "~/projects/app"` runs one program with
+  its arguments as a list, without a shell, so no quoting is needed. It has the
+  same preview and exit status. `exit: false` returns the status, so the
+  lambda can go on.
+- Never call `system`, `exec`, `spawn`, backticks, `IO.popen` or `Open3` in a
+  lambda: they skip the preview and the exit status. Use `Cast.invoke`.
+- A flag after the spell name that the spell does not define with `opts.on`
+  reaches the lambda as a plain argument, with everything after it. Flags
+  before the spell name are spellbook's own (`-h`). `--` after the spell name
+  passes on even `-h` and the spell's own flags.
 - The `trap "SIGINT"` block at the end of the file handles Ctrl-C (required)
 - Function names use snake_case — they become the subcommand names
 - To forward CLI args through to the shell command: `#{args.shelljoin}`. Never
   `#{args.join " "}`: the command string goes through a shell again, so an
   argument such as `-k "a or b"` is split into separate words. spellbook
   already requires `shellwords`, and the escaped form parses the same in bash and fish.
-- A flag before the first plain argument is parsed by spellbook itself and fails as
-  an invalid option. Put the flag after a plain argument, or after `--`:
-  `spellbook test -- -k foo`.
 - Name the primary entry point `main` or `start` (the `@@` shell shortcut runs whichever exists)
 
 ## Creating a New spellbook.rb
@@ -106,7 +138,7 @@ module SpellBook
     opts.banner = "Usage: start [args...]"
     opts.info = "Run the dev server on port 8555"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm run dev -- --port 8555 #{args.shelljoin}
       }
     }
@@ -115,7 +147,7 @@ module SpellBook
     opts.banner = "Usage: test [pattern]"
     opts.info = "Run the test suite, optionally only matching tests"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm test -- #{args.shelljoin}
       }
     }
@@ -124,7 +156,7 @@ module SpellBook
     opts.banner = "Usage: release"
     opts.info = "Build and tag a release"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm run build && git tag "v$(node -p 'require("./package.json").version')"
       }
     }

@@ -50,7 +50,7 @@ def start(opts)
   opts.banner = "Usage: start [args...]"
   opts.info = "Run the dev server on port 8555"
   lambda { |*args|
-    EXE.bash %{
+    Cast.incant :bash, %{
       npm run dev -- --port 8555 #{args.shelljoin}
     }
   }
@@ -58,7 +58,11 @@ end
 ```
 
 - `opts.info` is the line `spellbook describe` and `--help` show.
-- `EXE.bash` runs the text in bash; `EXE.fish` runs it in fish.
+- `Cast.incant :bash, %{ … }` runs the text in bash; `Cast.incant :fish, %{ … }`
+  runs it in fish. The shell is always named; there is no default.
+- `Cast.invoke "prog", "arg", *args, chdir: "~/app"` runs one program with a list
+  of arguments and no shell, so nothing needs quoting. Add `exit: false` to go
+  on after it; it then returns the exit status.
 - `#{args.shelljoin}` passes on the words you type after the command, safely
   quoted.
 - Add `, {silent: true}` after the `%{ … }` to skip the printout.
@@ -68,7 +72,6 @@ end
 | Command | What it does |
 |---|---|
 | `spellbook <name> [args]` | runs that command of this folder |
-| `spellbook -n <name> [args]` | prints what that command would run, and runs nothing (Ruby code outside `EXE.bash` and `EXE.fish` still runs) |
 | `spellbook list` | the command names, on one line |
 | `spellbook describe` | each command with its one-line description |
 | `spellbook path` | the file for this folder (or where a new one would go) |
@@ -76,6 +79,12 @@ end
 | `spellbook edit [name]` | opens the file in `$EDITOR`, adding the command if it is new |
 | `spellbook show [name]` | prints the file, or one command's code |
 | `spellbook trash` | moves this folder's file to the Trash |
+
+Flags before the command name are spellbook's own (`-h`). A flag after
+the command name goes to the command, unless the command defines it with
+`opts.on`: `spellbook deploy --dry-run` hands `--dry-run` to the deploy script.
+spellbook has no dry run of its own, because only the script knows what it
+would do; `spellbook show <name>` shows what a command runs.
 
 The fish shortcuts: `@` is `spellbook`; `@@` runs `main`, or else `start`;
 `@e` is `spellbook edit`; `@?` is `spellbook describe`.
@@ -122,4 +131,4 @@ your PATH.
   no Python.
 - **trash**: `spellbook trash` needs a `trash` command. macOS 15 and later
   ship one. Without it, spellbook says so and deletes nothing.
-- **fish**: only for commands written with `EXE.fish`.
+- **fish**: only for commands written with `Cast.incant :fish`.

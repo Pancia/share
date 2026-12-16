@@ -74,7 +74,7 @@ TEMPLATE = <<~'RUBY'
       opts.banner = "Usage: example"
       opts.info = "FIXME"
       lambda { |*args|
-        EXE.bash %{
+        Cast.incant :bash, %{
           echo "FIXME"
         }
       }
@@ -106,7 +106,7 @@ def scaffold(content, func_name)
     "    opts.banner = \"Usage: #{func_name} FIXME\"\n" \
     "    opts.info = \"FIXME\"\n" \
     "    lambda { |*args|\n" \
-    "      EXE.bash %{\n" \
+    "      Cast.incant :bash, %{\n" \
     "        echo \"FIXME\"\n" \
     "      }\n" \
     "    }\n" \
@@ -146,7 +146,7 @@ end
 
 # The commands of the loaded spellbook, without "_" helpers.
 def book_commands
-  (SpellBooks.methods - $old_methods).reject { |m| m.to_s.start_with?("_") }
+  (Lectern.methods - $old_methods).reject { |m| m.to_s.start_with?("_") }
 end
 
 # Print code with bat when it is on PATH, else as plain text.
@@ -158,37 +158,50 @@ def show_code(text, lang)
   end
 end
 
-module EXE
+module Cast
+  # io/console only here, and only when needed: macOS's own Ruby can have a
+  # broken io-console gem that fails at require, and spellbook must still run.
+  def self.terminal_width
+    w = begin
+      require "io/console"
+      $stdout.winsize[1]
+    rescue LoadError, StandardError
+      ENV["COLUMNS"].to_i
+    end
+    w.positive? ? w : 80
+  end
+
   def self.preview(command, lang)
     pretty_command = command.lstrip.split(/\s\s+/).join(" \\\n")
+    # The rules and the title are drawn here, with or without bat: bat's own
+    # header always starts with "File:", and its grid could not take a title
+    # line. They appear only on a terminal, like bat's decorations.
+    rule = nil
+    if $stdout.tty?
+      width = terminal_width
+      spell = ($options[:command] || "spellbook").to_s.gsub(/[[:cntrl:]]/, " ")
+      place = File.basename(Dir.pwd).gsub(/[[:cntrl:]]/, " ")
+      rule = "\e[90m#{"─" * width}\e[0m"
+      header = "\e[90m▸\e[0m \e[1m#{spell}\e[0m \e[90m· #{place} · #{Time.now.strftime("%Y-%m-%d %H:%M:%S")}\e[0m"
+      puts rule, header, rule
+      $stdout.flush
+    end
     if which("bat")
       # Through a pipe, not a file: a command can hold a token, and a file in
       # /tmp would keep it where others can read it.
-      cmd_name = command.strip.split(/\s/).first.to_s.split('/').last.to_s.gsub(/[^a-zA-Z0-9_-]/, '_')[0..20]
-      title = "#{cmd_name} @ #{File.basename(Dir.pwd)} @ #{Time.now.strftime("%Y-%m-%d %H:%M:%S")}"
       begin
-        IO.popen(["bat", "-P", "--style=header,grid", "-l", lang, "--file-name", title], "w") { |io| io.puts pretty_command }
+        IO.popen(["bat", "-P", "--style=plain", "-l", lang], "w") { |io| io.puts pretty_command }
       rescue Errno::EPIPE
         # bat stopped reading early; the printout is cosmetic, the command still runs.
       end
     else
       puts pretty_command
-      puts
+      puts unless rule   # the closing rule separates it on a terminal
     end
+    puts rule if rule
     # Ruby buffers stdout when it is not a terminal; without this the command's
     # own output would come out before its printout.
     $stdout.flush
-  end
-
-  # -n / --dry-run: print the command and run nothing.
-  def self.dry_run?(command, lang)
-    return false unless $options[:dry_run]
-    # Plain text, not bat, and exactly as it would run, indent included (taking
-    # it off could change text inside a quoted string): a dry run must always
-    # show the real command. Only blank first and last lines are left out.
-    lines = command.lines.map(&:chomp).drop_while { |l| l.strip.empty? }.reverse.drop_while { |l| l.strip.empty? }.reverse
-    puts lines
-    true
   end
 
   # Exit with the command's status; a command killed by signal N exits 128+N,
@@ -205,15 +218,24 @@ module EXE
     $stdout.flush
   end
 
-  def self.bash(command, opts={silent: false})
-    return if dry_run?(command, "bash")
-    preview(command, "bash") unless opts[:silent]
+  TONGUES = %i[bash fish].freeze
+
+  # Text run by a shell, which the spell names every time (no default), so the
+  # reader always knows the syntax:
+  #   Cast.incant :bash, %{ npm run dev -- #{args.shelljoin} }
+  #   Cast.incant :fish, %{ my-claude-code-wrapper }
+  # Then exits with the shell's status.
+  def self.incant(tongue, command, opts={silent: false})
+    unless TONGUES.include?(tongue)
+      raise ArgumentError, "Cast.incant needs :bash or :fish first, then the text (got #{tongue.inspect})"
+    end
+    preview(command, tongue.to_s) unless opts[:silent]
     set_title(command)
     saved_stty = `stty -g 2>/dev/null`.strip rescue nil
     begin
       # bash itself, not /bin/sh: on many Linux systems that is a smaller shell
       # that rejects bash syntax.
-      Kernel.system("bash", "-c", command)
+      Kernel.system(tongue.to_s, "-c", command)
       status = $?
     ensure
       system("stty #{saved_stty} 2>/dev/null") if saved_stty && !saved_stty.empty?
@@ -221,16 +243,30 @@ module EXE
     exit_like(status)
   end
 
-  def self.fish(command, opts={silent: false})
-    return if dry_run?(command, "fish")
-    preview(command, "fish") unless opts[:silent]
-    Kernel.system("fish", "-c", command)
-    exit_like($?)
+  # One program with its arguments as a list: no shell, so no quoting. It gets
+  # the same printout and tab title as incant.
+  #   Cast.invoke "npm", "run", "rehearse", "--", *flags, chdir: "~/projects/app"
+  # Like incant it then exits with the program's status. With exit: false it
+  # returns the status instead, so the spell can go on.
+  def self.invoke(*argv, chdir: nil, exit: true, silent: false)
+    raise ArgumentError, "Cast.invoke needs a program" if argv.empty?
+    argv = argv.map(&:to_s)
+    dir = chdir && File.expand_path(chdir.to_s)
+    shown = (dir ? "cd #{dir.shellescape} && " : "") + argv.shelljoin
+    preview(shown, "bash") unless silent
+    set_title(argv.join(" "))
+    # [program, program]: with a bare string Ruby would hand a one-word
+    # command to /bin/sh.
+    started = Kernel.system([argv[0], argv[0]], *argv[1..], **(dir ? { chdir: dir } : {}))
+    STDERR.puts "spellbook: could not start #{argv[0]}#{" in #{dir}" if dir}" if started.nil?
+    exit ? exit_like($?) : $?
   end
 end
 
 module SpellBook end
-class SpellBooks extend SpellBook
+# The lectern holds the open book: the built-in commands (list, show, edit …)
+# plus the spells of this folder's spellbook.rb, which fill in SpellBook.
+class Lectern extend SpellBook
   def self.list(opts)
     opts.info = "List available commands at the current working directory."
     lambda {
@@ -248,10 +284,6 @@ class SpellBooks extend SpellBook
     lambda { |*args|
       func_name = args.first
       check_command_name!(func_name)
-      if $options[:dry_run]
-        puts "would open #{$spellbook_file} in #{ENV.fetch("EDITOR", "vi")}"
-        next
-      end
       create_spellbook! unless File.file? $spellbook_file
       if func_name
         add_command!(func_name)
@@ -265,10 +297,6 @@ class SpellBooks extend SpellBook
     opts.info = "Move spellbook.rb file to trash."
     lambda {
       next unless File.exist? $spellbook_file
-      if $options[:dry_run]
-        puts "would move #{$spellbook_file} to the Trash"
-        next
-      end
       unless which("trash")
         STDERR.puts "spellbook: no `trash` command on PATH; delete #{$spellbook_file} yourself."
         exit 1
@@ -321,7 +349,7 @@ class SpellBooks extend SpellBook
       puts ""
       commands.sort.each do |cmd|
         o = OptionParser.new
-        SpellBooks.send(cmd, o)
+        Lectern.send(cmd, o)
         puts "  #{cmd}: #{o.info}"
       end
     }
@@ -333,11 +361,6 @@ class SpellBooks extend SpellBook
       if File.file? $spellbook_file
         STDERR.puts "Already exists: #{$spellbook_file}"
         puts $spellbook_file
-        next
-      end
-      if $options[:dry_run]
-        ensure_target_writable!
-        puts "would create #{$spellbook_file}"
         next
       end
       func_name = args.first
@@ -377,7 +400,7 @@ end
 # Load the spellbook only now, after any re-run through proc-label, so its
 # top-level Ruby runs once. An error in it goes to stderr: stdout carries the
 # answer of `spellbook path` and `list`, which the fish completion reads.
-$old_methods = SpellBooks.methods
+$old_methods = Lectern.methods
 begin
   require $spellbook_file if File.file? $spellbook_file
 rescue Exception => e
@@ -388,23 +411,23 @@ end
 # A missing spellbook.rb otherwise falls through to CLI.parse!'s generic usage
 # banner, which says nothing about *why* the command is unknown. The exit
 # status is non-zero either way; this just names the cause and the fix.
-if ARGV[0] && !ARGV[0].start_with?("-") && !SpellBooks.respond_to?(ARGV[0]) && !File.file?($spellbook_file)
+if ARGV[0] && !ARGV[0].start_with?("-") && !Lectern.respond_to?(ARGV[0]) && !File.file?($spellbook_file)
   STDERR.puts "spellbook: no spellbook.rb for #{$pwd}"
   STDERR.puts "      expected at #{$spellbook_file}"
   STDERR.puts "      run `spellbook init` to create one."
   exit 1
 end
 
-CLI.parse!(SpellBooks) { |opts|
+# No global dry run: only the script a spell calls knows what it would do, so
+# a dry run is that script's own flag. `spellbook show NAME` shows a spell. A
+# flag after the spell name that the spell does not define goes to it as a
+# plain argument: `spellbook deploy --dry-run` reaches the deploy script.
+CLI.parse!(Lectern, dry_run: false, verbose: false, pass_unknown_flags: true) { |opts|
   opts.on("-z", "--zsh-completions", "print zsh completion") do
-    cmds = (SpellBooks.methods - Object.methods).reject { |m| m.to_s.start_with?("_") }.map(&:to_s).join " "
+    cmds = (Lectern.methods - Object.methods).reject { |m| m.to_s.start_with?("_") }.map(&:to_s).join " "
     puts ["_arguments", "-s", "-S",
           "-h[Print this help document]",
           "--help[Print this help document]",
-          "-v[Print more, for debugging]",
-          "--verbose[Print more, for debugging]",
-          "-n[Dry Run / Simulation, prints commands instead of executing.]",
-          "--dry-run[Dry Run / Simulation, prints commands instead of executing.]",
           "1:cmd:(#{cmds})", "*:::arg:{_normal}"
     ].join "&"
     $options[:helped] = true

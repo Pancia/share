@@ -20,7 +20,12 @@ end
 $options = {}
 
 class CLI
-  def self.parse!(cmds)
+  # dry_run: false leaves out the global -n / --dry-run flag; verbose: false
+  # leaves out -v / --verbose.
+  # pass_unknown_flags: true hands a flag the command does not define, and
+  # everything after it, to the command as plain arguments, instead of failing.
+  # -h / --help after the command still print its help.
+  def self.parse!(cmds, dry_run: true, verbose: true, pass_unknown_flags: false)
     @program_name = File.basename $PROGRAM_NAME
     cmd_to_opts = (cmds.methods - Object.methods)
       .filter {|m| not m.to_s.start_with? "_" and m}
@@ -34,12 +39,16 @@ class CLI
         $options[:helped] = true
       end
       $options[:verbose] = false
-      opts.on("-v", "--verbose", "Print more, for debugging") do
-        $options[:verbose] = true
+      if verbose
+        opts.on("-v", "--verbose", "Print more, for debugging") do
+          $options[:verbose] = true
+        end
       end
       $options[:dry_run] = false
-      opts.on("-n", "--dry-run", "Dry Run / Simulation, prints commands instead of executing.") do
-        $options[:dry_run] = true
+      if dry_run
+        opts.on("-n", "--dry-run", "Dry Run / Simulation, prints commands instead of executing.") do
+          $options[:dry_run] = true
+        end
       end
       opts.separator ""
       opts.separator "COMMANDs:"
@@ -80,12 +89,42 @@ class CLI
       yield opts if block_given?
     end
 
-    @global_opts.order!
+    # OptionParser would answer -v and --version itself ("version unknown");
+    # these tools have no version, so -v is a tool's own flag or an error.
+    @global_opts.base.short.delete("v")
+    @global_opts.base.long.delete("version")
+    begin
+      @global_opts.order!
+    rescue OptionParser::ParseError => e
+      # A message, not a Ruby stack trace; nothing has run yet.
+      STDERR.puts "#{@program_name}: #{e.message}"
+      exit 2
+    end
     if not $options[:helped]
       # cmd_to_opts, not respond_to?: a "_" helper is a method but no command.
       if ARGV[0] and cmd_to_opts.key? ARGV[0]
         command = ARGV.shift
-        cmd_to_opts[command][:opts].order! ARGV
+        $options[:command] = command   # spellbook's preview header names it
+        parser = cmd_to_opts[command][:opts]
+        if pass_unknown_flags
+          # OptionParser would answer -v and --version itself ("version
+          # unknown") and exit; here they belong to the command.
+          parser.base.short.delete("v")
+          parser.base.long.delete("version")
+        end
+        begin
+          parser.order! ARGV
+        rescue OptionParser::InvalidOption, OptionParser::AmbiguousOption => e
+          if pass_unknown_flags
+            ARGV.unshift(*e.args)   # order! already took it off; it is the command's
+          else
+            STDERR.puts "#{@program_name} #{command}: #{e.message}"
+            exit 2
+          end
+        rescue OptionParser::ParseError => e
+          STDERR.puts "#{@program_name} #{command}: #{e.message}"
+          exit 2
+        end
         cmd_to_opts[command][:action].call(*ARGV)
       else
         puts @global_opts

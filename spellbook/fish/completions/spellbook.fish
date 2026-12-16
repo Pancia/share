@@ -21,5 +21,3 @@ complete -c spellbook -f -n '__fish_seen_subcommand_from edit show' -a '(__spell
 
 # Complete options
 complete -c spellbook -s h -l help -d 'Print help document'
-complete -c spellbook -s v -l verbose -d 'Print more, for debugging'
-complete -c spellbook -s n -l dry-run -d 'Dry run / simulation'

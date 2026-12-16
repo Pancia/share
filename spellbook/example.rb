@@ -5,7 +5,7 @@ module SpellBook
     opts.banner = "Usage: start [args...]"
     opts.info = "Run the dev server on port 8555"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm run dev -- --port 8555 #{args.shelljoin}
       }
     }
@@ -14,7 +14,7 @@ module SpellBook
     opts.banner = "Usage: test [pattern]"
     opts.info = "Run the test suite, optionally only matching tests"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm test -- #{args.shelljoin}
       }
     }
@@ -23,7 +23,7 @@ module SpellBook
     opts.banner = "Usage: release"
     opts.info = "Build and tag a release"
     lambda { |*args|
-      EXE.bash %{
+      Cast.incant :bash, %{
         npm run build && git tag "v$(node -p 'require("./package.json").version')"
       }
     }
