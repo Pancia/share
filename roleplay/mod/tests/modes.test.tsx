@@ -614,6 +614,15 @@ test('in a narrow band the submit row stacks under this one, so a short band cut
   await short.unmount()
 })
 
+test('alone, the row counts no rule: two rows hold the row and the vote reminder', async ($, on) => {
+  const w = world($, on, undefined, false)
+  w.votesOut = '\n---\n' + Array.from({ length: 4 }, (_, i) => `2020-01-0${i + 1} 10:00:00\tx`).join('\n') + '\n'
+  await start($, w)
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, maxRows: 2 } })
+  expect((await band.findAll({ type: 'Button' })).map(b => b.key)).toContain('rolevotes')
+  await band.unmount()
+})
+
 test('universe mode: Reroll changes the universe and keeps the mode', async ($, on) => {
   const w = world($, on, 'universe')
   w.store.set('pins', GHOST_PIN)

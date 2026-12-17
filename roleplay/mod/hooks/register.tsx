@@ -1409,15 +1409,18 @@ export const register: Register = on => {
     submitMod ??= $.fs.exists(`${$.plugin.root}/../reply-links/.claude-plugin/plugin.json`).catch(() => false)
     // Below BESIDE_MIN cells reply-links stacks its own submit row under
     // this one instead, which costs this row one of the band's rows.
-    const hasSubmit = (await submitMod) && e.surface === 'terminal' && e.viewport?.isFullscreen !== false
+    // reply-links also draws the ░ rule above the band, on every surface.
+    const hasCompanion = await submitMod
+    const hasSubmit = hasCompanion && e.surface === 'terminal' && e.viewport?.isFullscreen !== false
     const isBeside = hasSubmit && e.props.bodyColumns >= BESIDE_MIN
     const reserve = isBeside ? SUBMIT_ROOM : 0
     const width = Math.max(20, e.props.bodyColumns - reserve)
     const wrapped = head + 1 + cells(shown) <= width ? [] : wrapWords(shown, width - 3, width - 3)
-    // The band's rows, less one for the rule above it. When this row does
+    // The band's rows, less reply-links' rule and stacked submit row where
+    // it draws them. When this row does
     // not fit, the vote reminder goes first, then the text is cut to one
     // line beside the buttons: reply-links would drop a taller row whole.
-    const room = Math.max(1, e.props.maxRows - 1 - (hasSubmit && !isBeside ? 1 : 0))
+    const room = Math.max(1, e.props.maxRows - (hasCompanion ? 1 : 0) - (hasSubmit && !isBeside ? 1 : 0))
     const isShort = 1 + wrapped.length > room
     const inline = wrapped.length === 0 || isShort
     const text = isShort ? clip(shown, width - head - 1) : shown
