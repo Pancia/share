@@ -26,12 +26,14 @@ type World = BaseWorld & {
   // What --roster prints, and a universe whose rolls print nothing (nobody
   // in it can roll), as the script does.
   roster: string; deadUniverse: string
+  // What the vote count reads: votes-reviewed-at, ---, votes.tsv.
+  votesOut?: string
 }
 
 // The shared engine (./world), with the roster, the roll log and vote runs
 // that can fail. Every prompt starts a turn (the shared default).
-function world($: Engine, on: On, saved?: string): World {
-  const w: World = Object.assign(baseWorld($, on, { run: argv => runFor(w, argv) }), {
+function world($: Engine, on: On, saved?: string, hasSubmitMod = true): World {
+  const w: World = Object.assign(baseWorld($, on, { run: argv => runFor(w, argv), hasSubmitMod }), {
     rolls: [], rosterFails: 0, voteRuns: [], voteFails: 0, roster: ROSTER, deadUniverse: '',
   })
   if (saved) w.store.set('mode', saved)
@@ -47,6 +49,7 @@ function runFor(w: World, argv: readonly string[]) {
       return { exitCode: 1, stderr: 'disk full' }
     }
   }
+  if (cmd.includes('votes.tsv') && w.votesOut !== undefined) return { stdout: w.votesOut }
   if (cmd.includes('roleplay-roll')) w.rolls.push(cmd)
   if (cmd.includes('--roster') && w.rosterFails > 0) {
     w.rosterFails--
@@ -532,7 +535,8 @@ test('in a narrow band the mode text moves under the buttons, wrapped to the ban
   const w = world($, on, 'universe')
   w.store.set('pins', GHOST_PIN)
   await start($, w)
-  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 50 } })
+  // 68 less the 18 left for the submit button beside the row: 50 cells.
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 68 } })
   const texts = (await band.findAll({ type: 'Text' })).map(t => t.text)
   // The 🎭 and the three buttons take the first row; the text never shares it.
   expect(texts).toContain('🎭')
@@ -540,6 +544,74 @@ test('in a narrow band the mode text moves under the buttons, wrapped to the ban
   expect(texts).toContain('Shell')
   expect((await band.findAll({ type: 'Button' })).map(b => b.key)).toEqual(['rp-mode', 'rp-reroll', 'rp-pick'])
   await band.unmount()
+})
+
+test('in a short band the mode text is cut to one line beside the buttons', async ($, on) => {
+  const w = world($, on, 'universe')
+  w.store.set('pins', GHOST_PIN)
+  await start($, w)
+  // Two rows: one for the rule, one for this row.
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 64, maxRows: 2 } })
+  const texts = (await band.findAll({ type: 'Text' })).map(t => t.text)
+  expect(texts).not.toContain('Shell')
+  const cut = texts.find(t => t.startsWith('a new'))
+  expect(cut?.endsWith('…')).toBe(true)
+  expect(texts).toHaveLength(2)
+  await band.unmount()
+})
+
+test('the vote reminder is cut to one line in a narrow band, beside the submit room', async ($, on) => {
+  const w = world($, on)
+  // Four votes from 2020: waiting, and all over a week old.
+  w.votesOut = '\n---\n' + Array.from({ length: 4 }, (_, i) => `2020-01-0${i + 1} 10:00:00\tx`).join('\n') + '\n'
+  await start($, w)
+  // 66 less the 18 left for the submit button: 48 cells, 34 for the text.
+  const band = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 66 } })
+  const vote = (await band.findAll({ type: 'Text' })).map(t => t.text).find(t => t.includes('votes'))
+  expect(vote?.startsWith('🎭 4 roleplay votes waiting')).toBe(true)
+  expect(vote?.endsWith('…')).toBe(true)
+  expect((await band.findAll({ type: 'Button' })).map(b => b.key)).toContain('rolevotes')
+  await band.unmount()
+})
+
+// The universe-mode text, 51 cells after a 35-cell head: inline at 100 cells,
+// not in the 82 left beside the submit button.
+const wrapsUnder = async (band: { drawn: () => Promise<unknown> }) => JSON.stringify(await band.drawn()).includes('"paddingLeft":3')
+
+test('with reply-links beside it, the row leaves the submit button its room', async ($, on) => {
+  const w = world($, on, 'universe', true)
+  w.store.set('pins', GHOST_PIN)
+  await start($, w)
+  const band = await $.ui.mount(BAND)
+  expect(await wrapsUnder(band)).toBe(true)
+  await band.unmount()
+})
+
+test('without reply-links beside it, the row keeps the whole band', async ($, on) => {
+  const w = world($, on, 'universe', false)
+  w.store.set('pins', GHOST_PIN)
+  await start($, w)
+  const band = await $.ui.mount(BAND)
+  expect(await wrapsUnder(band)).toBe(false)
+  await band.unmount()
+})
+
+test('in a narrow band the submit row stacks under this one, so a short band cuts it to one line', async ($, on) => {
+  const w = world($, on, 'universe')
+  w.store.set('pins', GHOST_PIN)
+  await start($, w)
+  // 50 cells: no room kept (the button gets its own row), so the text wraps
+  // under the buttons in two rows when the band has them...
+  const roomy = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 50, maxRows: 5 } })
+  expect(await wrapsUnder(roomy)).toBe(true)
+  await roomy.unmount()
+  // ...but with 4 rows, less the rule and the submit row, this row has 2,
+  // and with 3 only 1: cut beside the buttons.
+  const short = await $.ui.mount({ ...BAND, props: { ...BAND.props, bodyColumns: 50, maxRows: 3 } })
+  expect(await wrapsUnder(short)).toBe(false)
+  const texts = (await short.findAll({ type: 'Text' })).map(t => t.text)
+  expect(texts.find(t => t.startsWith('a new'))?.endsWith('…')).toBe(true)
+  await short.unmount()
 })
 
 test('universe mode: Reroll changes the universe and keeps the mode', async ($, on) => {

@@ -32,6 +32,9 @@ export type WorldOpts = {
   // idle prompt does; undefined folds it into a running turn and starts none.
   // Default: every prompt starts one.
   turnFor?: (text: string) => string | undefined
+  // Whether the reply-links mod sits beside this one, so the band row leaves
+  // room for its submit button. Default: true, as on the operator's Mac.
+  hasSubmitMod?: boolean
 }
 
 export type World = {
@@ -63,6 +66,9 @@ export function world($: Engine, on: On, opts: WorldOpts = {}): World {
       },
     }
   })
+  on('fs.exists', (_, e) => ({
+    value: e.path.endsWith('/reply-links/.claude-plugin/plugin.json') && (opts.hasSubmitMod ?? true),
+  }))
   on('model.complete', async (_, e) => {
     w.asks.push(e.prompt)
     return { value: { isAnswered: true as const, text: await answer(e.prompt), usage: USAGE } }

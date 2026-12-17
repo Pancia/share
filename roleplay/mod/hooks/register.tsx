@@ -60,6 +60,14 @@ const WEEK_MS = 7 * 24 * 3600 * 1000
 // Show the row whatever the count, to try the button.
 const VOTES_DEMO = false
 
+// The cells the reply-links submit button takes beside the band row:
+// the gap before it, `🕊 ` and its gap (4), and `[ submit ↵ ]` (12), with
+// two to spare: the terminal lays the dove out narrower than it draws it.
+const SUBMIT_ROOM = 18
+// The band's width from which reply-links sets its submit button beside this
+// row; narrower, it gets a row of its own. BESIDE_MIN in reply-links/hooks/band.ts.
+const BESIDE_MIN = 64
+
 const MODEL = 'sonnet'
 // The "(sonnet opener 1.2s)" note after each line: side-by-side testing only.
 const SHOW_TIMING = false
@@ -422,6 +430,10 @@ const prompts = new Map<string, { full: string; lines: number }>()
 const usedVotes = new Set<string>()
 // When the reminder's Review button last ran, to ignore a double press.
 let lastReviewPress = 0
+
+// Whether the reply-links mod is installed beside this one: its submit
+// button then shares the band row. Asked at the first band draw of a load.
+let submitMod: Promise<boolean> | undefined
 // The roster with its odds, read once per load; empty until then.
 let roster: Char[] = []
 let rosterLoad: Promise<void> | null = null
@@ -1390,9 +1402,26 @@ export const register: Register = on => {
     // its own under them, indented past the 🎭. A button draws as `[ label ]`.
     const labels = isPinned ? [mode, 'Reroll', 'Pick'] : [mode]
     const head = cells('🎭') + labels.reduce((n, l) => n + 1 + cells(l) + 4, 0)
-    const width = Math.max(20, e.props.bodyColumns)
-    const inline = head + 1 + cells(shown) <= width
-    const below = inline ? [] : wrapWords(shown, width - 3, width - 3)
+    // In the fullscreen terminal the reply-links mod sets its submit button
+    // at the band's right end, beside this row: leave it that room, but only
+    // where that mod sits in a folder beside this one (the operator's mods
+    // folder; not the shared copy, which has no reply-links). Asked once.
+    submitMod ??= $.fs.exists(`${$.plugin.root}/../reply-links/.claude-plugin/plugin.json`).catch(() => false)
+    // Below BESIDE_MIN cells reply-links stacks its own submit row under
+    // this one instead, which costs this row one of the band's rows.
+    const hasSubmit = (await submitMod) && e.surface === 'terminal' && e.viewport?.isFullscreen !== false
+    const isBeside = hasSubmit && e.props.bodyColumns >= BESIDE_MIN
+    const reserve = isBeside ? SUBMIT_ROOM : 0
+    const width = Math.max(20, e.props.bodyColumns - reserve)
+    const wrapped = head + 1 + cells(shown) <= width ? [] : wrapWords(shown, width - 3, width - 3)
+    // The band's rows, less one for the rule above it. When this row does
+    // not fit, the vote reminder goes first, then the text is cut to one
+    // line beside the buttons: reply-links would drop a taller row whole.
+    const room = Math.max(1, e.props.maxRows - 1 - (hasSubmit && !isBeside ? 1 : 0))
+    const isShort = 1 + wrapped.length > room
+    const inline = wrapped.length === 0 || isShort
+    const text = isShort ? clip(shown, width - head - 1) : shown
+    const below = inline ? [] : wrapped
     const sessionRow = (
       <Box key="rp-session" flexDirection="column">
         <Box flexDirection="row" columnGap={1}>
@@ -1406,7 +1435,7 @@ export const register: Register = on => {
           {isPinned ? <Button key="rp-reroll" label="Reroll" dimColor onPress={() => reroll($, 'button')} /> : null}
           {/* Not in random mode: a pick there would quietly switch modes. */}
           {isPinned ? <Button key="rp-pick" label="Pick" dimColor onPress={() => openPicker($)} /> : null}
-          {inline ? <Text dimColor>{shown}</Text> : null}
+          {inline && text ? <Text dimColor>{text}</Text> : null}
         </Box>
         {below.map((t, i) => (
           <Box key={`rp-shown-${i}`} paddingLeft={3}>
@@ -1415,11 +1444,14 @@ export const register: Register = on => {
         ))}
       </Box>
     )
-    if (!due && !VOTES_DEMO) return sessionRow
+    if ((!due && !VOTES_DEMO) || 2 + below.length > room) return sessionRow
     const what = v.old > VOTES_OLD ? `${v.waiting} roleplay votes waiting, ${v.old} over a week old` : `${v.waiting} roleplay votes waiting`
     const voteRow = (
       <Box key="rp-votes" flexDirection="row" columnGap={1}>
-        <Text>🎭 {what}{due ? '' : ' (demo)'}</Text>
+        {/* Cut to one line, as the row above is when short: the band counts
+            this row as one, and the submit button sits beside it. The 🎭
+            and its space take 3 cells, the Review button and its gap 11. */}
+        <Text>🎭 {clip(`${what}${due ? '' : ' (demo)'}`, width - 3 - 11)}</Text>
         <Button
           key="rolevotes"
           label="Review"
@@ -1570,6 +1602,18 @@ function cells(t: string): number {
     n += c >= 0x1f000 || (c >= 0x2600 && c <= 0x27bf) || (c >= 0x2e80 && c <= 0xa4cf) || c === 0x2b50 ? 2 : 1
   }
   return n
+}
+
+// `t` cut to at most `n` cells, ending in … when cut; empty when `n` < 2.
+function clip(t: string, n: number): string {
+  if (cells(t) <= n) return t
+  if (n < 2) return ''
+  let out = ''
+  for (const ch of t) {
+    if (cells(out + ch) > n - 1) break
+    out += ch
+  }
+  return `${out.trimEnd()}…`
 }
 
 // Greedy word wrap: the first row has `first` cells, the rest `rest`.
