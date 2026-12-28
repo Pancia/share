@@ -414,6 +414,11 @@ function findOpener(m: Record<string, Line>, shown: string): Line | undefined {
 // Module state: lost on a reload; reset on /clear by session.end.
 let examples = ''
 let lastAnswer = ''
+// Whether the user sent a prompt: Enter, or a button that sends their own words
+// (the reply-links submit button), which the engine marks as a plugin's `asUser`.
+const isFromUser = (o: { kind: string; asUser?: boolean }): boolean =>
+  o.kind === 'composer' || (o.kind === 'plugin' && o.asUser === true)
+
 // Typed prompts seen at submit, oldest first, waiting for their turn. One
 // folded into a running turn never starts its own, so entries expire.
 let queue: { text: string; at: number }[] = []
@@ -1324,7 +1329,7 @@ export const register: Register = on => {
   // Submit only notes a typed prompt, before next(e): for an idle prompt,
   // next(e) resolves after the turn has started.
   on('prompt.submit', async ($, e, next) => {
-    const isTyped = !e.command && (!e.origin || e.origin.kind === 'composer') && norm(e.text) !== ''
+    const isTyped = !e.command && (!e.origin || isFromUser(e.origin)) && norm(e.text) !== ''
     const entry = { text: e.text, at: Date.now() }
     if (isTyped) queue = [...queue, entry].slice(-5)
     const result = await next(e)
@@ -1567,8 +1572,8 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'UserMessage' }, async ($, e, next) => {
     const inner = await next(e)
-    // Only rows the user typed; a notification or peer message is never one.
-    if (e.props.origin.kind !== 'composer') return inner
+    // Only rows the user sent; a notification or peer message is never one.
+    if (!isFromUser(e.props.origin)) return inner
     const l = findOpener(await read($, openers), e.props.text)
     if (!l) return inner
     const { Box } = $.ui.resolve(e)

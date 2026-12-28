@@ -5,7 +5,7 @@
 // mod's $.clock.after(0, …) work when the test settles it.
 import { expect, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
-import type { On } from 'claude-code'
+import type { On, PromptOrigin } from 'claude-code'
 
 import { ROLL, start, world as baseWorld } from './world'
 import type { World as BaseWorld } from './world'
@@ -32,19 +32,21 @@ function world($: Engine, on: On): World {
   return Object.assign(w, { turnFor })
 }
 
-async function submit($: Engine, w: World, text: string, turnId?: string) {
+const TYPED: PromptOrigin = { kind: 'composer' }
+
+async function submit($: Engine, w: World, text: string, turnId?: string, origin = TYPED) {
   if (turnId) w.turnFor.set(text, turnId)
-  await $.prompt.submit({ text, origin: { kind: 'composer' }, wait: false })
+  await $.prompt.submit({ text, origin, wait: false })
   await w.clock.settle()
 }
 
 // The bookend text drawn under a user row, or '' when there is none.
-async function openerUnder($: Engine, shown: string): Promise<string> {
+async function openerUnder($: Engine, shown: string, origin = TYPED): Promise<string> {
   const ui = await $.ui.mount({
     plugin: 'roleplay-bookends',
     surface: 'terminal',
     component: 'UserMessage',
-    props: { text: shown, origin: { kind: 'composer' }, isExpanded: false },
+    props: { text: shown, origin, isExpanded: false },
   })
   const found = await ui.find({ type: 'Text', text: /OPENER/ })
   await ui.unmount()
@@ -77,6 +79,26 @@ test('a prompt whose turn starts inside prompt.submit gets an opener and a close
   await $.turn.complete({ answer, durationMs: 10, isAborted: false, turnId: 't1', reason: 'answer' })
   await w.clock.settle()
   expect(await closerUnder($, answer)).toContain('CLOSER ALPHA')
+})
+
+test('a prompt sent with the submit button gets both bookends; a plugin speaking for itself gets none', async ($, on) => {
+  const w = world($, on)
+  await start($, w)
+  const button: PromptOrigin = { kind: 'plugin', name: 'reply-links', asUser: true }
+  const prompt = 'ALPHA send this with the button please'
+  await submit($, w, prompt, 't1', button)
+  expect(await openerUnder($, prompt, button)).toContain('OPENER ALPHA')
+  const answer = 'Sent with the button.'
+  await $.turn.complete({ answer, durationMs: 10, isAborted: false, turnId: 't1', reason: 'answer' })
+  await w.clock.settle()
+  expect(await closerUnder($, answer)).toContain('CLOSER ALPHA')
+
+  const asked = w.asks.length
+  const own: PromptOrigin = { kind: 'plugin', name: 'other' }
+  const notice = 'BRAVO a message from the plugin itself'
+  await submit($, w, notice, 't2', own)
+  expect(w.asks).toHaveLength(asked)
+  expect(await openerUnder($, notice, own)).toBe('')
 })
 
 test('each write logs the exact ask it sent, joined to its line by session, turn and kind', async ($, on) => {
